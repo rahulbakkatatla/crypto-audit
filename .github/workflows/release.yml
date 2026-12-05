@@ -12,9 +12,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - { goos: linux, goarch: amd64, bin: crypto-audit }
-          - { goos: windows, goarch: amd64, bin: crypto-audit.exe }
-          - { goos: darwin, goarch: arm64, bin: crypto-audit }
+          - { goos: linux, goarch: amd64, bin: crypto-audit-linux-amd64 }
+          - { goos: windows, goarch: amd64, bin: crypto-audit-windows-amd64.exe }
+          - { goos: darwin, goarch: arm64, bin: crypto-audit-darwin-arm64 }
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
