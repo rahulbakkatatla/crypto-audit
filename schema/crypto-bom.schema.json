@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://quantum-ready.dev/schema/crypto-bom.schema.json",
+  "title": "Crypto-BOM",
+  "description": "Post-quantum cryptography inventory report",
+  "type": "object",
+  "required": ["generatedAt", "scans"],
+  "properties": {
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "scans": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["target", "findings", "summary"],
+        "properties": {
+          "toolVersion": { "type": "string" },
+          "target": { "type": "string" },
+          "startedAt": { "type": "string", "format": "date-time" },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["file", "kind", "algorithm", "risk"],
+              "properties": {
+                "file": { "type": "string" },
+                "line": { "type": "integer" },
+                "kind": { "enum": ["api_call", "dependency", "config_key", "keystore_file", "protocol", "key_material"] },
+                "algorithm": { "type": "string" },
+                "api": { "type": "string" },
+                "evidence": { "type": "string" },
+                "risk": { "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"] },
+                "replacement": { "type": "string" },
+                "note": { "type": "string" }
+              }
+            }
+          },
+          "dependencies": { "type": "array" },
+          "configRefs": { "type": "array" },
+          "summary": { "type": "object" }
+        }
+      }
+    },
+    "contractEdges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "targets"],
+        "properties": {
+          "key": { "type": "string" },
+          "targets": { "type": "array", "items": { "type": "string" } },
+          "confidence": { "type": "string" },
+          "note": { "type": "string" }
+        }
+      }
+    }
+  }
+}

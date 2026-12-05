@@ -1,0 +1,8 @@
+data/
+dist/
+*.exe
+qrscan
+qrserver
+*.out
+crypto-bom.json
+report.html

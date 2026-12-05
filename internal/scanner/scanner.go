@@ -1,0 +1,136 @@
+// Package scanner walks a source tree and produces a crypto-BOM ScanResult.
+package scanner
+
+import (
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"quantumready/internal/model"
+)
+
+const ToolVersion = "0.1.0"
+
+var skipDirs = map[string]bool{
+	".git": true, ".idea": true, ".claude": true, "node_modules": true,
+	"target": true, "build": true, "dist": true, "vendor": true,
+	"worktrees": true, "__pycache__": true, ".gradle": true,
+}
+
+var keystoreExts = map[string]bool{
+	".jks": true, ".p12": true, ".pfx": true, ".keystore": true,
+	".pem": true, ".crt": true, ".cer": true, ".key": true,
+}
+
+var configExts = map[string]bool{
+	".yml": true, ".yaml": true, ".properties": true,
+	".json": true, ".env": true, ".conf": true, ".toml": true,
+}
+
+// ScanTarget walks root and collects all crypto findings.
+func ScanTarget(root string) (model.ScanResult, error) {
+	res := model.ScanResult{
+		Target:       filepath.Clean(root),
+		ToolVersion:  ToolVersion,
+		Findings:     []model.Finding{},
+		Dependencies: []model.Dependency{},
+		ConfigRefs:   []model.ConfigRef{},
+	}
+	res.StartedAt = now()
+
+	if st, err := os.Stat(root); err != nil || !st.IsDir() {
+		res.Summary = summarize(res)
+		return res, fmt.Errorf("scan target %q: not a readable directory", root)
+	}
+
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil // skip unreadable entries, keep scanning
+		}
+		if d.IsDir() {
+			if skipDirs[d.Name()] {
+				return fs.SkipDir
+			}
+			return nil
+		}
+
+		ext := strings.ToLower(filepath.Ext(path))
+		base := strings.ToLower(filepath.Base(path))
+
+		switch {
+		case keystoreExts[ext]:
+			res.Findings = append(res.Findings, model.Finding{
+				File: rel(root, path), Line: 0, Kind: model.KindKeyStore,
+				Algorithm: "key/cert store", Evidence: filepath.Base(path),
+				Risk: model.RiskInfo,
+				Note: "key/certificate material on disk - inventory and rotation target",
+			})
+		case ext == ".java":
+			res.Findings = append(res.Findings, scanJavaFile(root, path)...)
+		case base == "pom.xml" || ext == ".gradle" || base == "build.gradle" || base == "build.gradle.kts":
+			res.Dependencies = append(res.Dependencies, scanDepsFile(root, path)...)
+		case configExts[ext]:
+			refs, findings := scanConfigFile(root, path)
+			res.ConfigRefs = append(res.ConfigRefs, refs...)
+			res.Findings = append(res.Findings, findings...)
+		}
+		return nil
+	})
+
+	res.ConfigRefs = dedupeRefs(res.ConfigRefs)
+
+	res.Summary = summarize(res)
+	return res, err
+}
+
+func summarize(res model.ScanResult) model.Summary {
+	s := model.Summary{ByRisk: map[model.Risk]int{}, ByKind: map[model.Kind]int{}}
+	seen := map[string]bool{}
+	for _, f := range res.Findings {
+		s.Total++
+		s.ByRisk[f.Risk]++
+		s.ByKind[f.Kind]++
+		if (f.Risk == model.RiskCritical || f.Risk == model.RiskHigh || f.Risk == model.RiskMedium) && !seen[f.Algorithm] {
+			seen[f.Algorithm] = true
+			s.VulnerableAlgorithms = append(s.VulnerableAlgorithms, f.Algorithm)
+		}
+	}
+	for _, d := range res.Dependencies {
+		if d.CryptoRelated {
+			s.Total++
+		}
+	}
+	return s
+}
+
+func dedupeRefs(refs []model.ConfigRef) []model.ConfigRef {
+	seen := map[string]bool{}
+	out := refs[:0]
+	for _, r := range refs {
+		k := r.File + "|" + r.Key
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, r)
+	}
+	return out
+}
+
+func rel(root, path string) string {
+	r, err := filepath.Rel(root, path)
+	if err != nil {
+		return path
+	}
+	return filepath.ToSlash(r)
+}
+
+func clip(s string, n int) string {
+	s = strings.TrimSpace(s)
+	if len(s) > n {
+		return s[:n] + "..."
+	}
+	return s
+}
