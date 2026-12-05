@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"os"
 	"regexp"
+	"strings"
 
 	"quantumready/internal/model"
 )
@@ -15,7 +16,15 @@ var (
 	reStringLit = regexp.MustCompile(`"([^"]{2,80})"`)
 	reKeyStore  = regexp.MustCompile(`\bKeyStore\b`)
 	reCryptoImp = regexp.MustCompile(`import\s+(javax\.crypto|java\.security|org\.bouncycastle|com\.nimbusds)`)
+	// AST-lite: method declaration at line level
+	reMethodDecl = regexp.MustCompile(`^\s*(?:@\w+[^\n]*\s+)?(?:(?:public|private|protected|static|final|synchronized|abstract|default|native|strictfp)\s+)*(?:[\w<>\[\].?,\s]+?\s+)?(\w+)\s*\([^;{]*\)\s*(?:throws\s+[\w.\s,]+)?\{`)
 )
+
+var methodKeywords = map[string]bool{
+	"if": true, "for": true, "while": true, "switch": true, "catch": true,
+	"return": true, "try": true, "synchronized": true, "new": true, "do": true,
+	"else": true, "case": true, "throw": true, "super": true, "this": true,
+}
 
 func scanJavaFile(root, path string) []model.Finding {
 	f, err := os.Open(path)
@@ -30,9 +39,33 @@ func scanJavaFile(root, path string) []model.Finding {
 	sc.Buffer(make([]byte, 1024*1024), 1024*1024)
 
 	lineNo := 0
+	depth := 0
+	var stack []struct {
+		name  string
+		depth int
+	}
 	for sc.Scan() {
 		lineNo++
 		line := sc.Text()
+
+		// pop methods whose body closed before this line
+		for len(stack) > 0 && depth < stack[len(stack)-1].depth {
+			stack = stack[:len(stack)-1]
+		}
+
+		// AST-lite: detect a method declaration (not a call site — those
+		// carry '=' before the paren or a keyword name)
+		container := ""
+		if m := reMethodDecl.FindStringSubmatch(line); m != nil &&
+			!methodKeywords[m[1]] && !strings.Contains(line, "=") {
+			stack = append(stack, struct {
+				name  string
+				depth int
+			}{m[1], depth + strings.Count(line, "{")})
+		}
+		if len(stack) > 0 {
+			container = stack[len(stack)-1].name
+		}
 
 		// 1. X.getInstance("ALGO") — the strongest evidence: the API + algorithm
 		getInstanceArgs := map[string]bool{}
@@ -42,6 +75,7 @@ func scanJavaFile(root, path string) []model.Finding {
 			name, risk, repl, note := model.Classify(alg)
 			findings = append(findings, model.Finding{
 				File: relPath, Line: lineNo, Kind: model.KindAPICall,
+				Container: container,
 				API: api + ".getInstance", Algorithm: name,
 				Evidence: clip(line, 160), Risk: risk,
 				Replacement: repl, Note: note,
@@ -61,6 +95,7 @@ func scanJavaFile(root, path string) []model.Finding {
 			}
 			findings = append(findings, model.Finding{
 				File: relPath, Line: lineNo, Kind: model.KindAPICall,
+				Container: container,
 				Algorithm: name, Evidence: clip(line, 160),
 				Risk: risk, Replacement: repl,
 				Note: note + " (algorithm via literal)",
@@ -71,11 +106,15 @@ func scanJavaFile(root, path string) []model.Finding {
 		if reKeyStore.MatchString(line) {
 			findings = append(findings, model.Finding{
 				File: relPath, Line: lineNo, Kind: model.KindAPICall,
+				Container: container,
 				API: "KeyStore", Algorithm: "keystore",
 				Evidence: clip(line, 160), Risk: model.RiskInfo,
 				Note: "key store usage - contains keys/certs needing migration inventory",
 			})
 		}
+
+		// update brace depth AFTER all checks on this line
+		depth += strings.Count(line, "{") - strings.Count(line, "}")
 	}
 	return findings
 }

@@ -69,6 +69,12 @@ func ScanTarget(root string) (model.ScanResult, error) {
 			})
 		case ext == ".java":
 			res.Findings = append(res.Findings, scanJavaFile(root, path)...)
+		case ext == ".py":
+			res.Findings = append(res.Findings, scanPythonFile(root, path)...)
+		case ext == ".js" || ext == ".ts" || ext == ".jsx" || ext == ".tsx" || ext == ".mjs" || ext == ".cjs":
+			res.Findings = append(res.Findings, scanJSFile(root, path)...)
+		case ext == ".go":
+			res.Findings = append(res.Findings, scanGoFile(root, path)...)
 		case base == "pom.xml" || ext == ".gradle" || base == "build.gradle" || base == "build.gradle.kts":
 			res.Dependencies = append(res.Dependencies, scanDepsFile(root, path)...)
 		case configExts[ext]:

@@ -27,6 +27,7 @@ const (
 type Finding struct {
 	File        string `json:"file"`
 	Line        int    `json:"line"`
+	Container   string `json:"container,omitempty"` // enclosing method/function (AST-lite)
 	Kind        Kind   `json:"kind"`
 	Algorithm   string `json:"algorithm"`
 	API         string `json:"api,omitempty"`
