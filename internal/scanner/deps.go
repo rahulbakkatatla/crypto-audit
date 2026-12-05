@@ -2,7 +2,9 @@ package scanner
 
 import (
 	"os"
+	"path/filepath"
 	"regexp"
+	"strings"
 
 	"quantumready/internal/model"
 )
@@ -10,17 +12,41 @@ import (
 // cryptoLibs maps dependency artifact names to notes. Presence = finding,
 // version freshness determines migration readiness.
 var cryptoLibs = map[string]string{
-	"bcprov":           "BouncyCastle provider - check version supports ML-DSA/ML-KEM (>=1.79)",
-	"bcpkix":           "BouncyCastle PKIX/cert handling",
-	"bctls":            "BouncyCastle TLS implementation",
-	"jjwt":             "JWT library - algorithm support matrix matters for ML-DSA",
-	"nimbus-jose-jwt":  "Nimbus JOSE/JWT - signature alg support",
-	"java-jwt":         "Auth0 JWT - verify alg coverage",
-	"commons-codec":    "codec utilities (not crypto itself, often adjacent)",
-	"spring-security":  "framework crypto surface",
-	"keycloak":         "OIDC provider - signature verification",
-	"google-api-client":"OAuth/JWT handling",
-	"jose4j":           "JOSE/JWT library",
+	// Java/JVM
+	"bcprov":            "BouncyCastle provider - check version supports ML-DSA/ML-KEM (>=1.79)",
+	"bcpkix":            "BouncyCastle PKIX/cert handling",
+	"bctls":             "BouncyCastle TLS implementation",
+	"jjwt":              "JWT library - algorithm support matrix matters for ML-DSA",
+	"nimbus-jose-jwt":   "Nimbus JOSE/JWT - signature alg support",
+	"java-jwt":          "Auth0 JWT - verify alg coverage",
+	"commons-codec":     "codec utilities (not crypto itself, often adjacent)",
+	"spring-security":   "framework crypto surface",
+	"keycloak":          "OIDC provider - signature verification",
+	"google-api-client": "OAuth/JWT handling",
+	"jose4j":            "JOSE/JWT library",
+	// JS/TS
+	"jsonwebtoken": "JWT library - HS/RS alg matrix; ML-DSA needs library support",
+	"jose":         "JOSE library - modern, likely first to support PQ algs",
+	"node-forge":   "RSA/EC primitives",
+	"crypto-js":    "deprecated crypto lib - recommend node:crypto migration",
+	"jsrsasign":    "RSA/ECDSA signing",
+	"openpgp":      "OpenPGP implementation - PQ roadmap active upstream",
+	"bcrypt":       "password hashing - quantum-safe, keep",
+	// Python
+	"pycryptodome":  "PyCryptodome - RSA/ECC prim migration needed",
+	"cryptography":  "pyca/cryptography - PQ support landing in recent releases",
+	"pyjwt":         "JWT - alg matrix depends on cryptography",
+	"pynacl":        "libsodium bindings - ed25519 is quantum-vulnerable",
+	"passlib":       "password hashing - quantum-safe",
+	"pyopenssl":     "TLS bindings",
+	"m2crypto":      "OpenSSL bindings",
+	"paramiko":      "SSH - RSA/ECDSA key exchange",
+	// Go
+	"golang.org/x/crypto": "extended crypto - ssh/acme/bcrypt surface",
+	"dgrijalva/jwt-go":    "DEPRECATED jwt lib - unmaintained, migrate to golang-jwt",
+	"golang-jwt/jwt":      "JWT - alg matrix",
+	"lestrrat-go/jwx":     "JOSE implementation",
+	"glauth":              "LDAP/crypto surface",
 }
 
 var (
@@ -28,6 +54,13 @@ var (
 	rePomGroup   = regexp.MustCompile(`<groupId>([a-zA-Z0-9._-]+)</groupId>`)
 	rePomVersion = regexp.MustCompile(`<version>([^<]+)</version>`)
 	reGradleDep  = regexp.MustCompile(`['"]([a-zA-Z0-9._-]+):([a-zA-Z0-9._-]+):([^'"]+)['"]`)
+	// package.json dependencies: "name": "^1.2.3"
+	rePkgJSONDep = regexp.MustCompile(`"([a-zA-Z0-9._/@-]+)"\s*:\s*"[~^>=\s]*([0-9][0-9a-zA-Z.\-]*)"`)
+	// requirements.txt / Pipfile: name==1.2.3 or name>=1.2.3 or name = "==1.2.3"
+	rePyDep      = regexp.MustCompile(`^\s*([a-zA-Z0-9._-]+)\s*(?:={2,3}|>=|<=|~=|\[)`)
+	rePyDepVer   = regexp.MustCompile(`^\s*[a-zA-Z0-9._-]+\s*={2,3}\s*([0-9][0-9a-zA-Z.\-]*)`)
+	// go.mod requires: module v1.2.3
+	reGoModDep = regexp.MustCompile(`^\s*([a-zA-Z0-9._/~@-]+)\s+(v[0-9][0-9a-zA-Z.\-]*)`)
 )
 
 func scanDepsFile(root, path string) []model.Dependency {
@@ -37,6 +70,16 @@ func scanDepsFile(root, path string) []model.Dependency {
 	}
 	src := string(data)
 	relPath := rel(root, path)
+	base := strings.ToLower(filepath.Base(path))
+
+	switch {
+	case base == "package.json":
+		return parsePackageJSON(src, relPath)
+	case base == "requirements.txt" || base == "pipfile" || base == "pyproject.toml":
+		return parsePyDeps(src, relPath)
+	case base == "go.mod":
+		return parseGoMod(src, relPath)
+	}
 	var deps []model.Dependency
 
 	// Gradle-style 'group:artifact:version' coordinates
@@ -78,6 +121,69 @@ func scanDepsFile(root, path string) []model.Dependency {
 			dep.Note = note
 		}
 		deps = append(deps, dep)
+	}
+	return deps
+}
+
+func parsePackageJSON(src, relPath string) []model.Dependency {
+	var deps []model.Dependency
+	for _, m := range rePkgJSONDep.FindAllStringSubmatch(src, -1) {
+		name := m[1]
+		if note, ok := cryptoLibs[name]; ok {
+			deps = append(deps, model.Dependency{
+				ArtifactID: name, Version: m[2], SourceFile: relPath,
+				CryptoRelated: true, Note: note,
+			})
+		}
+	}
+	return deps
+}
+
+func parsePyDeps(src, relPath string) []model.Dependency {
+	var deps []model.Dependency
+	for _, line := range strings.Split(src, "\n") {
+		m := rePyDep.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		name := strings.ToLower(m[1])
+		note, ok := cryptoLibs[name]
+		if !ok {
+			continue
+		}
+		ver := ""
+		if v := rePyDepVer.FindStringSubmatch(line); v != nil {
+			ver = v[1]
+		}
+		deps = append(deps, model.Dependency{
+			ArtifactID: name, Version: ver, SourceFile: relPath,
+			CryptoRelated: true, Note: note,
+		})
+	}
+	return deps
+}
+
+func parseGoMod(src, relPath string) []model.Dependency {
+	var deps []model.Dependency
+	for _, line := range strings.Split(src, "\n") {
+		m := reGoModDep.FindStringSubmatch(line)
+		if m == nil {
+			continue
+		}
+		// cryptoLibs lookup by full module path first, then leaf name
+		name := m[1]
+		note, ok := cryptoLibs[name]
+		if !ok {
+			leaf := name[strings.LastIndex(name, "/")+1:]
+			note, ok = cryptoLibs[leaf]
+		}
+		if !ok {
+			continue
+		}
+		deps = append(deps, model.Dependency{
+			GroupID: "", ArtifactID: name, Version: m[2], SourceFile: relPath,
+			CryptoRelated: true, Note: note,
+		})
 	}
 	return deps
 }

@@ -75,7 +75,9 @@ func ScanTarget(root string) (model.ScanResult, error) {
 			res.Findings = append(res.Findings, scanJSFile(root, path)...)
 		case ext == ".go":
 			res.Findings = append(res.Findings, scanGoFile(root, path)...)
-		case base == "pom.xml" || ext == ".gradle" || base == "build.gradle" || base == "build.gradle.kts":
+		case base == "pom.xml" || ext == ".gradle" || base == "build.gradle" || base == "build.gradle.kts" ||
+			base == "package.json" || base == "requirements.txt" || base == "pipfile" ||
+			base == "pyproject.toml" || base == "go.mod":
 			res.Dependencies = append(res.Dependencies, scanDepsFile(root, path)...)
 		case configExts[ext]:
 			refs, findings := scanConfigFile(root, path)
