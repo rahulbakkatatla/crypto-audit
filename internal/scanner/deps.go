@@ -59,8 +59,10 @@ var (
 	// requirements.txt / Pipfile: name==1.2.3 or name>=1.2.3 or name = "==1.2.3"
 	rePyDep      = regexp.MustCompile(`^\s*([a-zA-Z0-9._-]+)\s*(?:={2,3}|>=|<=|~=|\[)`)
 	rePyDepVer   = regexp.MustCompile(`^\s*[a-zA-Z0-9._-]+\s*={2,3}\s*([0-9][0-9a-zA-Z.\-]*)`)
-	// go.mod requires: module v1.2.3
+	// go.mod requires: module v1.2.3  (also matches go.sum lines)
 	reGoModDep = regexp.MustCompile(`^\s*([a-zA-Z0-9._/~@-]+)\s+(v[0-9][0-9a-zA-Z.\-]*)`)
+	// vendor/modules.txt: "# module v1.2.3"
+	reVendorDep = regexp.MustCompile(`^#\s+([a-zA-Z0-9._/~@-]+)\s+(v[0-9][0-9a-zA-Z.\-]*)`)
 )
 
 func scanDepsFile(root, path string) []model.Dependency {
@@ -79,6 +81,8 @@ func scanDepsFile(root, path string) []model.Dependency {
 		return parsePyDeps(src, relPath)
 	case base == "go.mod":
 		return parseGoMod(src, relPath)
+	case base == "go.sum" || base == "modules.txt":
+		return parseGoSum(src, relPath)
 	}
 	var deps []model.Dependency
 
@@ -182,6 +186,37 @@ func parseGoMod(src, relPath string) []model.Dependency {
 		}
 		deps = append(deps, model.Dependency{
 			GroupID: "", ArtifactID: name, Version: m[2], SourceFile: relPath,
+			CryptoRelated: true, Note: note,
+		})
+	}
+	return deps
+}
+
+// parseGoSum handles go.sum (module v1.2.3 h1:...) and vendor/modules.txt
+// (# module v1.2.3) — both give version-pinned dependency evidence.
+func parseGoSum(src, relPath string) []model.Dependency {
+	var deps []model.Dependency
+	seen := map[string]bool{}
+	for _, line := range strings.Split(src, "\n") {
+		m := reGoModDep.FindStringSubmatch(line)
+		if m == nil {
+			m = reVendorDep.FindStringSubmatch(line)
+		}
+		if m == nil {
+			continue
+		}
+		name, ver := m[1], m[2]
+		note, ok := cryptoLibs[name]
+		if !ok {
+			leaf := name[strings.LastIndex(name, "/")+1:]
+			note, ok = cryptoLibs[leaf]
+		}
+		if !ok || seen[name] {
+			continue
+		}
+		seen[name] = true
+		deps = append(deps, model.Dependency{
+			ArtifactID: name, Version: ver, SourceFile: relPath,
 			CryptoRelated: true, Note: note,
 		})
 	}

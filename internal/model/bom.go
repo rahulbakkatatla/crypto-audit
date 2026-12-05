@@ -55,6 +55,16 @@ type ConfigRef struct {
 	Placeholder bool   `json:"placeholder"`
 }
 
+// CallEdge is a caller->callee edge between repo-defined methods
+// (call-graph-lite). Enables "who calls the crypto code" queries.
+type CallEdge struct {
+	Caller     string `json:"caller"`
+	CallerFile string `json:"callerFile"`
+	Callee     string `json:"callee"`
+	CalleeFile string `json:"calleeFile"`
+	Line       int    `json:"line"`
+}
+
 // ContractEdge links two services that reference the same key/config name -
 // the first slice of the sign/verify contract graph.
 type ContractEdge struct {
@@ -78,6 +88,7 @@ type ScanResult struct {
 	Findings     []Finding      `json:"findings"`
 	Dependencies []Dependency   `json:"dependencies"`
 	ConfigRefs   []ConfigRef    `json:"configRefs"`
+	CallEdges    []CallEdge     `json:"callEdges,omitempty"`
 	Summary      Summary        `json:"summary"`
 }
 

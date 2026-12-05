@@ -45,6 +45,8 @@ func ScanTarget(root string) (model.ScanResult, error) {
 		return res, fmt.Errorf("scan target %q: not a readable directory", root)
 	}
 
+	var javaFiles []string
+
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil // skip unreadable entries, keep scanning
@@ -68,6 +70,7 @@ func ScanTarget(root string) (model.ScanResult, error) {
 				Note: "key/certificate material on disk - inventory and rotation target",
 			})
 		case ext == ".java":
+			javaFiles = append(javaFiles, path)
 			res.Findings = append(res.Findings, scanJavaFile(root, path)...)
 		case ext == ".py":
 			res.Findings = append(res.Findings, scanPythonFile(root, path)...)
@@ -77,7 +80,8 @@ func ScanTarget(root string) (model.ScanResult, error) {
 			res.Findings = append(res.Findings, scanGoFile(root, path)...)
 		case base == "pom.xml" || ext == ".gradle" || base == "build.gradle" || base == "build.gradle.kts" ||
 			base == "package.json" || base == "requirements.txt" || base == "pipfile" ||
-			base == "pyproject.toml" || base == "go.mod":
+			base == "pyproject.toml" || base == "go.mod" || base == "go.sum" ||
+			base == "modules.txt":
 			res.Dependencies = append(res.Dependencies, scanDepsFile(root, path)...)
 		case configExts[ext]:
 			refs, findings := scanConfigFile(root, path)
@@ -94,6 +98,7 @@ func ScanTarget(root string) (model.ScanResult, error) {
 	})
 
 	res.ConfigRefs = dedupeRefs(res.ConfigRefs)
+	res.CallEdges = buildJavaCallGraph(root, javaFiles)
 
 	res.Summary = summarize(res)
 	return res, err
