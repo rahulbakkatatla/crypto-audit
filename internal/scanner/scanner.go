@@ -45,7 +45,7 @@ func ScanTarget(root string) (model.ScanResult, error) {
 		return res, fmt.Errorf("scan target %q: not a readable directory", root)
 	}
 
-	var javaFiles []string
+	var javaFiles, goFiles []string
 
 	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -77,7 +77,7 @@ func ScanTarget(root string) (model.ScanResult, error) {
 		case ext == ".js" || ext == ".ts" || ext == ".jsx" || ext == ".tsx" || ext == ".mjs" || ext == ".cjs":
 			res.Findings = append(res.Findings, scanJSFile(root, path)...)
 		case ext == ".go":
-			res.Findings = append(res.Findings, scanGoFile(root, path)...)
+			goFiles = append(goFiles, path)
 		case base == "pom.xml" || ext == ".gradle" || base == "build.gradle" || base == "build.gradle.kts" ||
 			base == "package.json" || base == "requirements.txt" || base == "pipfile" ||
 			base == "pyproject.toml" || base == "go.mod" || base == "go.sum" ||
@@ -99,6 +99,9 @@ func ScanTarget(root string) (model.ScanResult, error) {
 
 	res.ConfigRefs = dedupeRefs(res.ConfigRefs)
 	res.CallEdges = buildJavaCallGraph(root, javaFiles)
+	goFindings, goEdges := scanGoAST(root, goFiles)
+	res.Findings = append(res.Findings, goFindings...)
+	res.CallEdges = append(res.CallEdges, goEdges...)
 
 	res.Summary = summarize(res)
 	return res, err

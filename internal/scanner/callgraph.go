@@ -14,11 +14,70 @@ import (
 // without a full parser — real call graphs land with tree-sitter (v1.5).
 var reCallSite = regexp.MustCompile(`\b([a-zA-Z_]\w*)\s*\(`)
 
+// javaSanitizer strips comments and string-literal contents per line so
+// braces inside strings/comments don't corrupt brace-depth tracking.
+// Stateful: block comments and text blocks span lines.
+type javaSanitizer struct {
+	inBlock    bool // /* ... */
+	inTextBlk  bool // """ ... """
+}
+
+func (s *javaSanitizer) strip(line string) string {
+	var out strings.Builder
+	for i := 0; i < len(line); {
+		if s.inTextBlk {
+			if strings.HasPrefix(line[i:], `"""`) {
+				s.inTextBlk = false
+				i += 3
+			} else {
+				i++
+			}
+			continue
+		}
+		if s.inBlock {
+			if strings.HasPrefix(line[i:], "*/") {
+				s.inBlock = false
+				i += 2
+			} else {
+				i++
+			}
+			continue
+		}
+		switch {
+		case strings.HasPrefix(line[i:], `"""`):
+			s.inTextBlk = true
+			i += 3
+		case strings.HasPrefix(line[i:], "//"):
+			return out.String()
+		case strings.HasPrefix(line[i:], "/*"):
+			s.inBlock = true
+			i += 2
+		case line[i] == '"' || line[i] == '\'':
+			q := line[i]
+			i++
+			for i < len(line) && line[i] != q {
+				if line[i] == '\\' {
+					i++
+				}
+				i++
+			}
+			i++ // past close quote
+			out.WriteByte(' ') // keep tokens separated
+		default:
+			out.WriteByte(line[i])
+			i++
+		}
+	}
+	return out.String()
+}
+
 func buildJavaCallGraph(root string, javaFiles []string) []model.CallEdge {
 	// pass 1: index every method declaration
 	index := map[string][]string{} // name -> files declaring it
 	for _, path := range javaFiles {
-		forEachLine(path, func(line string) bool {
+		san := &javaSanitizer{}
+		forEachLine(path, func(raw string) bool {
+			line := san.strip(raw)
 			if m := reMethodDecl.FindStringSubmatch(line); m != nil &&
 				!methodKeywords[m[1]] && !strings.Contains(line, "=") {
 				index[m[1]] = append(index[m[1]], rel(root, path))
@@ -41,7 +100,9 @@ func buildJavaCallGraph(root string, javaFiles []string) []model.CallEdge {
 			name  string
 			depth int
 		}
-		forEachLine(path, func(line string) bool {
+		san := &javaSanitizer{}
+		forEachLine(path, func(raw string) bool {
+			line := san.strip(raw)
 			lineNo++
 			for len(stack) > 0 && depth < stack[len(stack)-1].depth {
 				stack = stack[:len(stack)-1]

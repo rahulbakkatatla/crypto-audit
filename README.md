@@ -10,6 +10,7 @@ Post-quantum cryptography migration platform — discover → relate → plan �
 [![Go](https://img.shields.io/badge/Go-1.24+-00ADD8.svg?logo=go&logoColor=white)](https://go.dev)
 [![GitHub stars](https://img.shields.io/github/stars/rahulbakkatatla/crypto-audit)](https://github.com/rahulbakkatatla/crypto-audit/stargazers)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)]()
+[![CI](https://github.com/rahulbakkatatla/crypto-audit/actions/workflows/ci.yml/badge.svg)](https://github.com/rahulbakkatatla/crypto-audit/actions)
 
 </div>
 
@@ -138,7 +139,10 @@ Full artifacts in [`demo/`](demo/): `crypto-bom.json` · `report.html` ·
 - [x] **v0** — Java scanning, crypto-BOM, HTML report, contract edges
 - [x] **v0.5** — Python/JS/Go packs, key-material scan, all-ecosystem deps,
       call-graph-lite, TLS floor probe, migration planner
-- [ ] **v1** — real tree-sitter AST (multi-language call graphs)
+- [x] **v1** — real Go AST via `go/parser` (stdlib): crypto imports + calls with
+      enclosing function, `tls.Config` literal analysis, true call-graph edges;
+      hardened Java structural parser (comment/string-aware brace tracking)
+- [ ] **v1.5** — tree-sitter AST for Java/Python/JS call graphs
 - [ ] **v2** — probe hardening (cipher-preference order, STARTTLS, cert-chain validation)
 - [ ] **v3** — interop test scaffolds, compliance export (NIST/CNSA 2.0), CI regression gate
 

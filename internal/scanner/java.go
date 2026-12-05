@@ -40,6 +40,7 @@ func scanJavaFile(root, path string) []model.Finding {
 
 	lineNo := 0
 	depth := 0
+	san := &javaSanitizer{}
 	var stack []struct {
 		name  string
 		depth int
@@ -47,6 +48,9 @@ func scanJavaFile(root, path string) []model.Finding {
 	for sc.Scan() {
 		lineNo++
 		line := sc.Text()
+		// structural view for brace/method tracking — strips comments and
+		// string contents so "}" inside a literal can't corrupt depth
+		structural := san.strip(line)
 
 		// pop methods whose body closed before this line
 		for len(stack) > 0 && depth < stack[len(stack)-1].depth {
@@ -56,12 +60,12 @@ func scanJavaFile(root, path string) []model.Finding {
 		// AST-lite: detect a method declaration (not a call site — those
 		// carry '=' before the paren or a keyword name)
 		container := ""
-		if m := reMethodDecl.FindStringSubmatch(line); m != nil &&
-			!methodKeywords[m[1]] && !strings.Contains(line, "=") {
+		if m := reMethodDecl.FindStringSubmatch(structural); m != nil &&
+			!methodKeywords[m[1]] && !strings.Contains(structural, "=") {
 			stack = append(stack, struct {
 				name  string
 				depth int
-			}{m[1], depth + strings.Count(line, "{")})
+			}{m[1], depth + strings.Count(structural, "{")})
 		}
 		if len(stack) > 0 {
 			container = stack[len(stack)-1].name
@@ -114,7 +118,7 @@ func scanJavaFile(root, path string) []model.Finding {
 		}
 
 		// update brace depth AFTER all checks on this line
-		depth += strings.Count(line, "{") - strings.Count(line, "}")
+		depth += strings.Count(structural, "{") - strings.Count(structural, "}")
 	}
 	return findings
 }
