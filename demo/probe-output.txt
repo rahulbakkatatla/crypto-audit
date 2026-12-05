@@ -1,0 +1,6 @@
+github.com:443                           accepts=TLS1.2,TLS1.3          cipher=TLS_AES_128_GCM_SHA256       cert-sig=ECDSA-SHA256       exp=2027-01-27
+                                         risk=HIGH | cert signature ECC -> ML-DSA / ML-KEM. elliptic-curve crypto is quantum-vulnerable
+google.com:443                           accepts=TLS1.0,TLS1.1,TLS1.2,TLS1.3 cipher=TLS_AES_128_GCM_SHA256       cert-sig=ECDSA-SHA256       exp=2027-01-26
+                                         risk=CRITICAL | floor TLS1.0 still accepted - deprecated protocol exposure (RFC 8996); ceiling fine (1.3) but floor needs closing; 
+api.stripe.com:443                       accepts=TLS1.2,TLS1.3          cipher=TLS_AES_256_GCM_SHA384       cert-sig=SHA256-RSA         exp=2027-05-19
+                                         risk=HIGH | cert signature RSA -> ML-DSA (sign) / ML-KEM (key exchange). broken by Shor's algorithm; also harvest-now-decrypt-later exposure

@@ -15,11 +15,41 @@ go run ./cmd/qrscan scan -target /path/to/repo -out crypto-bom.json -html report
 # multi-repo scan -> also derives contract edges (shared key/config material)
 go run ./cmd/qrscan scan -target svc-a,svc-b,svc-c -out bom.json -html report.html
 
+# live TLS check: accepted floor/ceiling, cipher, cert signature algorithm
+go run ./cmd/qrscan probe -host github.com:443,google.com:443
+
+# ordered migration worklist from a crypto-BOM
+go run ./cmd/qrscan plan -in crypto-bom.json -out MIGRATION_PLAN.md
+
 # run the ingest API and submit reports
 go run ./cmd/qrserver -addr :8080 &
 curl -X POST localhost:8080/v1/scans -d @crypto-bom.json
-curl localhost:8080/v1/scans
 ```
+
+## Demo — scanning a real OSS repo
+
+Scanning [`jwtk/jjwt`](https://github.com/jwtk/jjwt) (the JWT library itself):
+
+```
+165 findings — HIGH:88  MEDIUM:2  LOW:33  INFO:40
+vulnerable algorithms: RSA (54x), ECC (31x), DH/DSA, SHA-1
+3223 call edges (who-calls-whom across the codebase)
+```
+
+Probing live endpoints (real output):
+
+```
+google.com:443    accepts=TLS1.0,TLS1.1,TLS1.2,TLS1.3   cert-sig=ECDSA-SHA256
+                  risk=CRITICAL — TLS1.0 floor still accepted
+github.com:443    accepts=TLS1.2,TLS1.3                cert-sig=ECDSA-SHA256
+                  risk=HIGH — ECC cert signature is quantum-vulnerable
+api.stripe.com:443 accepts=TLS1.2,TLS1.3               cert-sig=SHA256-RSA
+                  risk=HIGH — RSA cert signature is quantum-vulnerable
+```
+
+Full artifacts in [`demo/`](demo/): `crypto-bom.json`, `report.html`,
+`MIGRATION_PLAN.md`, `probe-output.txt` — all from public repos/hosts.
+
 
 ## What it finds
 
@@ -37,10 +67,12 @@ Risk = post-quantum urgency: **CRITICAL** (broken today) → **HIGH** (Shor-vuln
 ## Roadmap
 
 - [x] v0: Java source + deps + config scanning, crypto-BOM JSON/HTML, contract edges
-- [ ] v1: tree-sitter AST for Java + call-graph edges (who calls the signer)
-- [ ] v2: multi-language (JS/TS, Python, Go), TLS runtime probing
-- [ ] v3: migration planner (ordered worklist, size-impact flags, ticket generation)
-- [ ] v4: interop test scaffolds + compliance export + CI regression gate
+- [x] v0.5: Python/JS/Go rule packs, language-agnostic key-material scan,
+      package.json/requirements/go.mod/go.sum deps, AST-lite enclosing methods,
+      call-graph-lite edges, TLS floor probe, migration planner
+- [ ] v1: real tree-sitter AST (multi-language call graphs)
+- [ ] v2: TLS floor probing hardening (cipher-preference order, STARTTLS)
+- [ ] v3: interop test scaffolds + compliance export + CI regression gate
 
 ## License
 
