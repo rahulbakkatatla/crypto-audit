@@ -70,3 +70,25 @@ func TestConfigKeyExtraction(t *testing.T) {
 		t.Fatal("jwtPrivateKey config ref not captured")
 	}
 }
+
+func TestPEMInNonJavaFileDetected(t *testing.T) {
+	dir := t.TempDir()
+	py := "key = \"\"\"\n-----BEGIN RSA PRIVATE KEY-----\nMIIEow...\"\"\"\n"
+	path := filepath.Join(dir, "creds.py")
+	if err := os.WriteFile(path, []byte(py), 0644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := ScanTarget(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found bool
+	for _, f := range res.Findings {
+		if f.Kind == model.KindKeyMaterial {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("PEM block in .py file not detected")
+	}
+}

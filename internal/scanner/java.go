@@ -13,7 +13,6 @@ var (
 	reGetInstance = regexp.MustCompile(`([A-Za-z]+)\.getInstance\(\s*"([^"]+)"`)
 	// algorithm literal kept in a variable: String t = "AES/CBC/PKCS5Padding";
 	reStringLit = regexp.MustCompile(`"([^"]{2,80})"`)
-	rePEMBlock  = regexp.MustCompile(`BEGIN\s+[A-Z ]*PRIVATE KEY`)
 	reKeyStore  = regexp.MustCompile(`\bKeyStore\b`)
 	reCryptoImp = regexp.MustCompile(`import\s+(javax\.crypto|java\.security|org\.bouncycastle|com\.nimbusds)`)
 )
@@ -68,17 +67,7 @@ func scanJavaFile(root, path string) []model.Finding {
 			})
 		}
 
-		// 3. Inline private key material
-		if rePEMBlock.MatchString(line) {
-			findings = append(findings, model.Finding{
-				File: relPath, Line: lineNo, Kind: model.KindKeyMaterial,
-				Algorithm: "private key", Evidence: clip(line, 80),
-				Risk: model.RiskCritical,
-				Note: "inline private key material in source - move to secrets manager",
-			})
-		}
-
-		// 4. KeyStore usage — where cert/key stores get loaded
+		// 3. KeyStore usage — where cert/key stores get loaded
 		if reKeyStore.MatchString(line) {
 			findings = append(findings, model.Finding{
 				File: relPath, Line: lineNo, Kind: model.KindAPICall,

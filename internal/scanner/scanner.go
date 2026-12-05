@@ -76,6 +76,12 @@ func ScanTarget(root string) (model.ScanResult, error) {
 			res.ConfigRefs = append(res.ConfigRefs, refs...)
 			res.Findings = append(res.Findings, findings...)
 		}
+
+		// key material detection is language-agnostic — a PEM block in a
+		// .py/.js/.env file is just as dangerous as in .java
+		if !keystoreExts[ext] && isTextSource(path) {
+			res.Findings = append(res.Findings, scanKeyMaterial(root, path)...)
+		}
 		return nil
 	})
 
@@ -103,6 +109,23 @@ func summarize(res model.ScanResult) model.Summary {
 		}
 	}
 	return s
+}
+
+// isTextSource reports whether a file is worth scanning for key material —
+// any plausible text/source file, skipped for binaries and junk dirs.
+func isTextSource(path string) bool {
+	ext := strings.ToLower(filepath.Ext(path))
+	switch ext {
+	case ".exe", ".dll", ".jar", ".class", ".png", ".jpg", ".jpeg", ".gif",
+		".zip", ".gz", ".tar", ".ico", ".woff", ".woff2", ".ttf", ".pdf",
+		".mp4", ".mp3", ".so", ".dylib", ".bin", ".lock":
+		return false
+	}
+	info, err := os.Stat(path)
+	if err != nil || info.Size() > 2*1024*1024 { // skip >2MB blobs
+		return false
+	}
+	return true
 }
 
 func dedupeRefs(refs []model.ConfigRef) []model.ConfigRef {
