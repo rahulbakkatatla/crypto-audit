@@ -24,4 +24,4 @@ jobs:
       - name: Test
         run: go test ./...
       - name: Smoke test — self-scan
-        run: go run ./cmd/crypto-audit scan -target . -out /tmp/self-bom.json
+        run: go run ./cmd/crypto-audit scan -target . -out self-bom.json
