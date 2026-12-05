@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"quantumready/internal/model"
+	"cryptoaudit/internal/model"
 )
 
 const ToolVersion = "0.1.0"

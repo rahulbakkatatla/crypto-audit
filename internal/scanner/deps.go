@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"quantumready/internal/model"
+	"cryptoaudit/internal/model"
 )
 
 // cryptoLibs maps dependency artifact names to notes. Presence = finding,

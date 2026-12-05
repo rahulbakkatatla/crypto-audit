@@ -3,7 +3,7 @@ package contract
 import (
 	"testing"
 
-	"quantumready/internal/model"
+	"cryptoaudit/internal/model"
 )
 
 func ref(key string, placeholder bool) model.ConfigRef {

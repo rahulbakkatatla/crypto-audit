@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"quantumready/internal/model"
+	"cryptoaudit/internal/model"
 )
 
 const sampleJava = `package x;

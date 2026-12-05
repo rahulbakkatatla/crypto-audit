@@ -4,11 +4,11 @@ import (
 	"html/template"
 	"os"
 
-	"quantumready/internal/model"
+	"cryptoaudit/internal/model"
 )
 
 const tpl = `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Crypto-BOM Report - quantum-ready</title>
+<html><head><meta charset="utf-8"><title>Crypto-BOM Report - crypto-audit</title>
 <style>
  body{font-family:system-ui,sans-serif;margin:2rem;color:#1a1a2e}
  h1{font-size:1.4rem} h2{font-size:1.1rem;margin-top:2rem}

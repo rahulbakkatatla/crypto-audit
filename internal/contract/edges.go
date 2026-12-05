@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"sort"
 
-	"quantumready/internal/model"
+	"cryptoaudit/internal/model"
 )
 
 // strongKey = names that carry actual crypto material or protocol identity.

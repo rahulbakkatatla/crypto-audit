@@ -1,4 +1,4 @@
-# quantum-ready
+# crypto-audit
 
 Post-quantum crypto migration platform — **discover → relate → plan → prove**.
 
@@ -10,19 +10,19 @@ We find it, map who verifies whom, and order the migration.
 
 ```bash
 # scan a repo -> crypto-BOM + HTML report
-go run ./cmd/qrscan scan -target /path/to/repo -out crypto-bom.json -html report.html
+go run ./cmd/crypto-audit scan -target /path/to/repo -out crypto-bom.json -html report.html
 
 # multi-repo scan -> also derives contract edges (shared key/config material)
-go run ./cmd/qrscan scan -target svc-a,svc-b,svc-c -out bom.json -html report.html
+go run ./cmd/crypto-audit scan -target svc-a,svc-b,svc-c -out bom.json -html report.html
 
 # live TLS check: accepted floor/ceiling, cipher, cert signature algorithm
-go run ./cmd/qrscan probe -host github.com:443,google.com:443
+go run ./cmd/crypto-audit probe -host github.com:443,google.com:443
 
 # ordered migration worklist from a crypto-BOM
-go run ./cmd/qrscan plan -in crypto-bom.json -out MIGRATION_PLAN.md
+go run ./cmd/crypto-audit plan -in crypto-bom.json -out MIGRATION_PLAN.md
 
 # run the ingest API and submit reports
-go run ./cmd/qrserver -addr :8080 &
+go run ./cmd/cbom-server -addr :8080 &
 curl -X POST localhost:8080/v1/scans -d @crypto-bom.json
 ```
 

@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"quantumready/internal/model"
+	"cryptoaudit/internal/model"
 )
 
 type Result struct {

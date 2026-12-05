@@ -221,5 +221,5 @@ _no strong contract edges_
 
 - [ ] Interop matrix: sign-new/verify-old and sign-old/verify-new pass in staging
 - [ ] Size regression: JWT/cert sizes vs header/DB limits (RSA sig 256B -> ML-DSA ~2.4KB)
-- [ ] Re-run `qrscan` — HIGH/CRITICAL findings should reach zero
+- [ ] Re-run `crypto-audit` — HIGH/CRITICAL findings should reach zero
 - [ ] CI gate: fail builds that reintroduce vulnerable algorithms

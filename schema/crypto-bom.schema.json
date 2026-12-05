@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://quantum-ready.dev/schema/crypto-bom.schema.json",
+  "$id": "https://crypto-audit.dev/schema/crypto-bom.schema.json",
   "title": "Crypto-BOM",
   "description": "Post-quantum cryptography inventory report",
   "type": "object",

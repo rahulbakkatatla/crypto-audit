@@ -1,11 +1,11 @@
-# quantum-ready architecture
+# crypto-audit architecture
 
 The product answers one question end-to-end:
 **"If we must migrate cryptography to post-quantum algorithms, what exactly must change, in what order, and how do we prove it?"**
 
 ## Modules
 
-### 1. qrscan (CLI agent) — DISCOVER
+### 1. crypto-audit (CLI agent) — DISCOVER
 Runs inside the customer's VPC/CI. Never exfiltrates code — only findings.
 - `internal/scanner/java.go` — crypto API usage + algorithm literals + key material
 - `internal/scanner/deps.go` — crypto libraries in build files
@@ -17,7 +17,7 @@ Runs inside the customer's VPC/CI. Never exfiltrates code — only findings.
 one signs, the other verifies. Migration order depends on these edges.
 v0: shared-config-key edges. v2+: call-graph + endpoint/protocol correlation.
 
-### 3. qrserver — STORE/QUERY
+### 3. cbom-server — STORE/QUERY
 `internal/server/` — ingest API for crypto-BOMs. FileStore today, Postgres
 schema in `db/migrations/` for the deployment build.
 

@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"quantumready/internal/model"
+	"cryptoaudit/internal/model"
 )
 
 // Build renders a markdown migration plan from a report.
@@ -38,7 +38,7 @@ func Build(r model.Report) string {
 	b.WriteString("## Phase 5 — Verify\n\n")
 	b.WriteString("- [ ] Interop matrix: sign-new/verify-old and sign-old/verify-new pass in staging\n")
 	b.WriteString("- [ ] Size regression: JWT/cert sizes vs header/DB limits (RSA sig 256B -> ML-DSA ~2.4KB)\n")
-	b.WriteString("- [ ] Re-run `qrscan` — HIGH/CRITICAL findings should reach zero\n")
+	b.WriteString("- [ ] Re-run `crypto-audit` — HIGH/CRITICAL findings should reach zero\n")
 	b.WriteString("- [ ] CI gate: fail builds that reintroduce vulnerable algorithms\n")
 	return b.String()
 }

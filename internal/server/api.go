@@ -10,8 +10,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"quantumready/internal/model"
-	"quantumready/internal/store"
+	"cryptoaudit/internal/model"
+	"cryptoaudit/internal/store"
 )
 
 type API struct{ st store.Store }

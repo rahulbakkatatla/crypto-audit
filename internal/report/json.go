@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"os"
 
-	"quantumready/internal/model"
+	"cryptoaudit/internal/model"
 )
 
 // WriteJSON serializes the report to path (pretty-printed).

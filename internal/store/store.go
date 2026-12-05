@@ -10,7 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"quantumready/internal/model"
+	"cryptoaudit/internal/model"
 )
 
 type Store interface {

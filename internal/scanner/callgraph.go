@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"quantumready/internal/model"
+	"cryptoaudit/internal/model"
 )
 
 // callgraph-lite: index method declarations across a repo, then record

@@ -5,7 +5,7 @@ import (
 	"os"
 	"regexp"
 
-	"quantumready/internal/model"
+	"cryptoaudit/internal/model"
 )
 
 var (

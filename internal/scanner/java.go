@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"quantumready/internal/model"
+	"cryptoaudit/internal/model"
 )
 
 var (
