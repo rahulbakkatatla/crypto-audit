@@ -35,6 +35,8 @@ func main() {
 		complyCmd()
 	case "scaffold":
 		scaffoldCmd()
+	case "gate":
+		gateCmd()
 	case "version":
 		fmt.Println("crypto-audit", scanner.ToolVersion)
 	default:
@@ -52,6 +54,7 @@ Usage:
   crypto-audit plan -in crypto-bom.json [-out MIGRATION_PLAN.md]   ordered worklist
   crypto-audit comply -in crypto-bom.json [-out COMPLIANCE.md]    NIST/CNSA 2.0 mapping
   crypto-audit scaffold -in crypto-bom.json [-out MIGRATION_TESTS.md]   interop test plan
+  crypto-audit gate -in crypto-bom.json -max-risk high [-baseline old-bom.json]   CI gate (exit 1 on fail)
   crypto-audit version
 `)
 }
@@ -159,6 +162,29 @@ func scaffoldCmd() {
 	out := fs.String("out", "MIGRATION_TESTS.md", "output test scaffold path")
 	fs.Parse(os.Args[2:])
 	writeOut(*out, planner.Scaffold(loadReport(*in)))
+}
+
+func gateCmd() {
+	fs := flag.NewFlagSet("gate", flag.ExitOnError)
+	in := fs.String("in", "crypto-bom.json", "input crypto-BOM path")
+	maxRisk := fs.String("max-risk", "high", "fail threshold: low|medium|high|critical")
+	baseline := fs.String("baseline", "", "previous BOM — only NEW findings fail")
+	fs.Parse(os.Args[2:])
+
+	threshold, err := report.ParseThreshold(*maxRisk)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(2)
+	}
+	var base model.Report
+	if *baseline != "" {
+		base = loadReport(*baseline)
+	}
+	res := report.Gate(loadReport(*in), threshold, base)
+	fmt.Print(report.FormatGate(res))
+	if !res.Passed {
+		os.Exit(1)
+	}
 }
 
 func scanCmd() {

@@ -40,6 +40,7 @@ most organizations can't answer the basic questions —
 | `crypto-audit plan` | Generates an ordered `MIGRATION_PLAN.md` worklist from a crypto-BOM |
 | `crypto-audit comply` | Compliance mapping — NIST SP 800-131A, CNSA 2.0, FIPS 203/204/205 → `COMPLIANCE.md` |
 | `crypto-audit scaffold` | Interop test plan — per-site dual-run matrix → `MIGRATION_TESTS.md` |
+| `crypto-audit gate` | CI regression gate — exit 1 on findings ≥ threshold, baseline-aware |
 | `cbom-server` | Ingest/query API — collects crypto-BOMs from many repos, CI, or agents |
 
 **Detection coverage**
@@ -91,6 +92,10 @@ go build -o crypto-audit ./cmd/crypto-audit   # single static binary, zero depen
 
 # Generate an ordered migration worklist
 ./crypto-audit plan -in crypto-bom.json -out MIGRATION_PLAN.md
+
+# Gate in CI — fail the build on new vulnerable crypto
+./crypto-audit gate -in crypto-bom.json -max-risk high                    # any HIGH+ fails
+./crypto-audit gate -in crypto-bom.json -max-risk high -baseline main.json # only NEW findings fail
 
 # Run the ingest API (collect reports from CI / agents)
 go run ./cmd/cbom-server -addr :8080 &
@@ -162,7 +167,8 @@ Full artifacts in [`demo/`](demo/): `crypto-bom.json` · `report.html` ·
       cert-chain validation
 - [ ] **future** — tree-sitter WASM grammars: needs a wasm runtime dep +
       compiled grammar blobs; deferred deliberately (zero-dep brand)
-- [ ] **v3** — interop test scaffolds, compliance export (NIST/CNSA 2.0), CI regression gate
+- [x] **v3** — CI regression gate (`crypto-audit gate`): threshold + baseline
+      modes, exit codes for pipelines — "don't let vulnerable crypto creep back in"
 
 ## Contributing
 
