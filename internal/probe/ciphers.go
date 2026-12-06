@@ -2,7 +2,9 @@ package probe
 
 import (
 	"crypto/tls"
+	"net"
 	"strings"
+	"time"
 )
 
 // CipherSweep dials addr once per candidate cipher suite (TLS<=1.2 —
@@ -33,12 +35,19 @@ func (r *Result) SweepCiphers() {
 	suites := append(tls.CipherSuites(), tls.InsecureCipherSuites()...)
 	var cr CipherResult
 	for _, cs := range suites {
-		conn, err := tls.Dial("tcp", r.Host, &tls.Config{
+		var conn *tls.Conn
+		var err error
+		cfg := &tls.Config{
 			MinVersion:         tls.VersionTLS10,
 			MaxVersion:         tls.VersionTLS12, // 1.3 suites aren't configurable
 			CipherSuites:       []uint16{cs.ID},
 			InsecureSkipVerify: true,
-		})
+		}
+		if r.Via != "" {
+			conn, err = dialStartTLSCfg(r.Host, r.Via, cfg)
+		} else {
+			conn, err = tls.DialWithDialer(&net.Dialer{Timeout: 8 * time.Second}, "tcp", r.Host, cfg)
+		}
 		if err != nil {
 			continue
 		}

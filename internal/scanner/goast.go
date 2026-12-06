@@ -125,11 +125,12 @@ func scanGoAST(root string, goFiles []string) ([]model.Finding, []model.CallEdge
 					addGoEdge(&edges, seenEdge, declIndex, relPath, caller, sel.Sel.Name, p.fset.Position(x.Pos()).Line)
 				case *ast.CompositeLit:
 					// tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS10}
+					// (also matches aliased imports: tl "crypto/tls" -> tl.Config{})
 					sel, ok := x.Type.(*ast.SelectorExpr)
 					if !ok || sel.Sel.Name != "Config" {
 						break
 					}
-					if id, ok := sel.X.(*ast.Ident); !ok || id.Name != "tls" {
+					if id, ok := sel.X.(*ast.Ident); !ok || cryptoAlias[id.Name] != "tls" {
 						break
 					}
 					for _, elt := range x.Elts {

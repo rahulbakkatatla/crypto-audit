@@ -95,7 +95,7 @@ func negotiate(proto string, conn net.Conn) error {
 	}
 }
 
-func dialStartTLS(addr, proto string, version uint16) (*tls.Conn, error) {
+func dialStartTLSCfg(addr, proto string, cfg *tls.Config) (*tls.Conn, error) {
 	raw, err := net.DialTimeout("tcp", addr, 10*time.Second)
 	if err != nil {
 		return nil, err
@@ -104,16 +104,20 @@ func dialStartTLS(addr, proto string, version uint16) (*tls.Conn, error) {
 		raw.Close()
 		return nil, err
 	}
-	conn := tls.Client(raw, &tls.Config{
-		MinVersion:         version,
-		MaxVersion:         version,
-		InsecureSkipVerify: true,
-	})
+	conn := tls.Client(raw, cfg)
 	if err := conn.Handshake(); err != nil {
 		raw.Close()
 		return nil, err
 	}
 	return conn, nil
+}
+
+func dialStartTLS(addr, proto string, version uint16) (*tls.Conn, error) {
+	return dialStartTLSCfg(addr, proto, &tls.Config{
+		MinVersion:         version,
+		MaxVersion:         version,
+		InsecureSkipVerify: true,
+	})
 }
 
 // HostStartTLS probes a STARTTLS endpoint: banner exchange, then the same

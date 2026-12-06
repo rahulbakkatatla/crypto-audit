@@ -69,8 +69,13 @@ func ScanTarget(root string) (model.ScanResult, error) {
 				Risk: model.RiskInfo,
 				Note: "key/certificate material on disk - inventory and rotation target",
 			})
-		case ext == ".java":
-			javaFiles = append(javaFiles, path)
+		case ext == ".java" || ext == ".kt" || ext == ".kts" || ext == ".scala":
+			// Kotlin/Scala share the JVM crypto API surface (getInstance,
+			// KeyStore, keystores) — Java rules apply; containers/call graph
+			// stay Java-only (Kotlin `fun` decls aren't indexed yet)
+			if ext == ".java" {
+				javaFiles = append(javaFiles, path)
+			}
 			res.Findings = append(res.Findings, scanJavaFile(root, path)...)
 		case ext == ".py":
 			pyFiles = append(pyFiles, path)
@@ -129,6 +134,7 @@ func fileContext(relPath string) string {
 		strings.HasSuffix(base, ".spec.ts"), strings.HasSuffix(base, "test.java"),
 		strings.HasSuffix(base, "tests.java"),
 		strings.Contains(p, "/test/"), strings.Contains(p, "/tests/"),
+		strings.HasPrefix(p, "test/"), strings.HasPrefix(p, "tests/"),
 		strings.Contains(p, "__tests__/"), strings.Contains(p, "/spec/"):
 		return "test"
 	case strings.Contains(p, "example"), strings.Contains(p, "/demo/"),

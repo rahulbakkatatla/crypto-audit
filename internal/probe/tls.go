@@ -81,7 +81,7 @@ func fillFromConn(r *Result, conn *tls.Conn) {
 }
 
 func dial(addr string, version uint16) (*tls.Conn, error) {
-	return tls.Dial("tcp", addr, &tls.Config{
+	return tls.DialWithDialer(&net.Dialer{Timeout: 8 * time.Second}, "tcp", addr, &tls.Config{
 		MinVersion:         version,
 		MaxVersion:         version,
 		InsecureSkipVerify: true, // we report cert details ourselves; don't fail on bad certs
