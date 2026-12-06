@@ -145,12 +145,22 @@ curl -X POST localhost:8080/v1/scans -d @crypto-bom.json
 
 ## Demo — real output, real targets
 
+Scanning [`hashicorp/vault`](https://github.com/hashicorp/vault) — the secrets
+management platform itself:
+
+```
+2,440 findings — CRITICAL:101  HIGH:470  MEDIUM:153  LOW:190  INFO:1512
+private keys + AWS key IDs found (test fixtures), ECC x494, RSA x71,
+DES/3DES, MD5, TLS-verify-off sites
+84,691 call edges — true who-calls-the-crypto-code map, AST-derived
+```
+
 Scanning [`jwtk/jjwt`](https://github.com/jwtk/jjwt) — the JWT library itself:
 
 ```
 165 findings — HIGH:88  MEDIUM:2  LOW:33  INFO:40
 vulnerable algorithms: RSA (54x), ECC (31x), DH/DSA, SHA-1
-3223 call edges (who-calls-whom across the codebase)
+3,163 call edges
 ```
 
 Probing live endpoints — *actual output, verified against real cert chains*:
@@ -165,8 +175,10 @@ amazon.com:443      accepts=TLS1.2,1.3   cert-sig=RSA    rsa-kx-suites=3  → HI
 
 > Even the biggest names haven't finished migrating. That's the gap this tool maps.
 
-Full artifacts in [`demo/`](demo/): `crypto-bom.json` · `report.html` ·
-`MIGRATION_PLAN.md` · `probe-output.txt` — all from public repos/hosts.
+Full artifacts in [`demo/`](demo/): [`demo/vault/`](demo/vault/) and
+[`demo/jjwt/`](demo/jjwt/) each hold `crypto-bom.json` · `report.html` ·
+`MIGRATION_PLAN.md` (+ `COMPLIANCE.md` for vault); `probe-output.txt` holds the
+live-endpoint data — all from public repos/hosts.
 
 ## Architecture
 
