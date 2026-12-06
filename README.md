@@ -53,7 +53,9 @@ most organizations can't answer the basic questions —
 - **Config keys:** `jwtPrivateKey:`, keystore paths, cipher strings in YAML/JSON/env
   (names only — **values are never collected**)
 - **Context:** enclosing method per finding (AST-lite), call-graph edges
-  (who calls the signing code), contract edges (shared key material across repos)
+  (who calls the signing code), contract edges (shared key material across
+  repos), and **finding context labels** — `source` / `test` / `fixture` /
+  `example` / `generated` so placeholders don't inflate production counts
 
 ## Risk model
 
@@ -150,6 +152,7 @@ management platform itself:
 
 ```
 2,440 findings — CRITICAL:101  HIGH:470  MEDIUM:153  LOW:190  INFO:1512
+context-aware: 1,108 production-source vs 1,271 test / 47 fixture
 private keys + AWS key IDs found (test fixtures), ECC x494, RSA x71,
 DES/3DES, MD5, TLS-verify-off sites
 84,691 call edges — true who-calls-the-crypto-code map, AST-derived

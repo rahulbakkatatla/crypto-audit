@@ -28,6 +28,7 @@ type Finding struct {
 	File        string `json:"file"`
 	Line        int    `json:"line"`
 	Container   string `json:"container,omitempty"` // enclosing method/function (AST-lite)
+	Context     string `json:"context,omitempty"`   // source|test|fixture|example|docs|generated
 	Kind        Kind   `json:"kind"`
 	Algorithm   string `json:"algorithm"`
 	API         string `json:"api,omitempty"`
@@ -75,10 +76,11 @@ type ContractEdge struct {
 }
 
 type Summary struct {
-	Total                int          `json:"total"`
-	ByRisk               map[Risk]int `json:"byRisk"`
-	ByKind               map[Kind]int `json:"byKind"`
-	VulnerableAlgorithms []string     `json:"vulnerableAlgorithms"`
+	Total                int            `json:"total"`
+	ByRisk               map[Risk]int   `json:"byRisk"`
+	ByKind               map[Kind]int   `json:"byKind"`
+	ByContext            map[string]int `json:"byContext,omitempty"`
+	VulnerableAlgorithms []string       `json:"vulnerableAlgorithms"`
 }
 
 type ScanResult struct {

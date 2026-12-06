@@ -106,18 +106,57 @@ func ScanTarget(root string) (model.ScanResult, error) {
 	res.CallEdges = append(res.CallEdges, goEdges...)
 	res.CallEdges = append(res.CallEdges, buildPythonCallGraph(root, pyFiles)...)
 	res.CallEdges = append(res.CallEdges, buildJSCallGraph(root, jsFiles)...)
+	for i := range res.Findings {
+		res.Findings[i].Context = fileContext(res.Findings[i].File)
+	}
 
 	res.Summary = summarize(res)
 	return res, err
 }
 
+// fileContext classifies where a finding lives — placeholders in test
+// fixtures are different signal than production crypto calls.
+func fileContext(relPath string) string {
+	p := strings.ToLower(strings.ReplaceAll(relPath, "\\", "/"))
+	base := filepath.Base(p)
+	switch {
+	case strings.Contains(p, "testdata/"), strings.Contains(p, "test-fixtures/"),
+		strings.Contains(p, "fixtures/"), strings.Contains(p, "fixture/"):
+		return "fixture"
+	case strings.HasSuffix(base, "_test.go"), strings.HasSuffix(base, "_test.py"),
+		strings.HasPrefix(base, "test_"), strings.HasSuffix(base, ".test.js"),
+		strings.HasSuffix(base, ".test.ts"), strings.HasSuffix(base, ".spec.js"),
+		strings.HasSuffix(base, ".spec.ts"), strings.HasSuffix(base, "test.java"),
+		strings.HasSuffix(base, "tests.java"),
+		strings.Contains(p, "/test/"), strings.Contains(p, "/tests/"),
+		strings.Contains(p, "__tests__/"), strings.Contains(p, "/spec/"):
+		return "test"
+	case strings.Contains(p, "example"), strings.Contains(p, "/demo/"),
+		strings.Contains(p, "sample"), strings.Contains(p, "tutorial"):
+		return "example"
+	case strings.HasSuffix(base, ".md"), strings.Contains(p, "/docs/"),
+		strings.Contains(p, "/doc/"):
+		return "docs"
+	case strings.HasSuffix(base, ".pb.go"), strings.Contains(base, "_generated"),
+		strings.HasPrefix(base, "zz_"), strings.Contains(base, ".gen."):
+		return "generated"
+	}
+	return "source"
+}
+
 func summarize(res model.ScanResult) model.Summary {
-	s := model.Summary{ByRisk: map[model.Risk]int{}, ByKind: map[model.Kind]int{}}
+	s := model.Summary{ByRisk: map[model.Risk]int{}, ByKind: map[model.Kind]int{},
+		ByContext: map[string]int{}}
 	seen := map[string]bool{}
 	for _, f := range res.Findings {
 		s.Total++
 		s.ByRisk[f.Risk]++
 		s.ByKind[f.Kind]++
+		ctx := f.Context
+		if ctx == "" {
+			ctx = "source"
+		}
+		s.ByContext[ctx]++
 		if (f.Risk == model.RiskCritical || f.Risk == model.RiskHigh || f.Risk == model.RiskMedium) && !seen[f.Algorithm] {
 			seen[f.Algorithm] = true
 			s.VulnerableAlgorithms = append(s.VulnerableAlgorithms, f.Algorithm)
