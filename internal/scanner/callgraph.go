@@ -27,9 +27,15 @@ var (
 	reJavaQualCall = regexp.MustCompile(`\b(\w+)\s*\.\s*(\w+)\s*\(`)
 )
 
+// isInitBlock detects class-level initializer blocks: `{` or `static {`
+func isInitBlock(line string) bool {
+	t := strings.TrimSpace(line)
+	return t == "{" || t == "static {" || t == "static{"
+}
+
 // reMethodDeclStart matches the head of a method signature through the
 // opening paren — used to buffer multi-line declarations.
-var reMethodDeclStart = regexp.MustCompile(`^\s*(?:@\w+[^\n]*\s+)?(?:(?:public|private|protected|static|final|synchronized|abstract|default|native|strictfp)\s+)*(?:[\w<>\[\].?,\s]+?\s+)?(\w+)\s*\(`)
+var reMethodDeclStart = regexp.MustCompile(`^\s*(?:@\w+[^\n]*\s+)?(?:(?:public|private|protected|static|final|synchronized|abstract|default|native|strictfp)\s+)*(?:[\w<>\[\].?,\s&@]+?\s+)?(\w+)\s*\(`)
 
 // signatureAcc handles Java signatures split across lines:
 //
@@ -169,6 +175,13 @@ func buildJavaCallGraph(root string, javaFiles []string) []model.CallEdge {
 					name  string
 					depth int
 				}{name, depth + strings.Count(line, "{")})
+				isDecl = true
+			} else if len(stack) == 0 && isInitBlock(line) {
+				// class-level init block: { or static { — name the scope
+				stack = append(stack, struct {
+					name  string
+					depth int
+				}{"<init>", depth + strings.Count(line, "{")})
 				isDecl = true
 			}
 			if len(stack) > 0 && !isDecl {

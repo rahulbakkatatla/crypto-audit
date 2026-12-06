@@ -12,11 +12,14 @@ import (
 // `const f = function`, and class/object methods `f() {`.
 
 var (
-	reJSFuncDecl  = regexp.MustCompile(`\bfunction\s+(\w+)\s*\(`)
-	reJSAssignFn  = regexp.MustCompile(`\b(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s+)?(?:function|\()`)
-	reJSArrow     = regexp.MustCompile(`\b(\w+)\s*=\s*(?:async\s*)?\([^)]*\)\s*=>`)
-	// method shorthand inside class/object: `name(args) {` — no '=' before (
-	reJSMethod    = regexp.MustCompile(`^\s*(?:public\s+|private\s+|protected\s+|static\s+|async\s+|get\s+|set\s+|\*\s*)*(\w+)\s*\([^;{}]*\)\s*\{`)
+	reJSFuncDecl  = regexp.MustCompile(`\bfunction\s*\*?\s*(\w+)\s*\(`)
+	reJSAssignFn  = regexp.MustCompile(`\b(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?(?:function|\()`)
+	// arrows: `name = (...) =>` and object literal `name: (...) =>`
+	reJSArrow     = regexp.MustCompile(`\b(\w+)\s*[:=]\s*(?:async\s*)?\([^)]*\)\s*=>`)
+	// object literal `name: function(...) {` / `name: async function`
+	reJSObjectFn  = regexp.MustCompile(`\b(\w+)\s*:\s*(?:async\s+)?function`)
+	// method shorthand inside class/object: `name(args) {`, `#private() {`
+	reJSMethod    = regexp.MustCompile(`^\s*(?:public\s+|private\s+|protected\s+|static\s+|async\s+|get\s+|set\s+|\*\s*)*(#?\w+)\s*\([^;{}]*\)\s*\{`)
 	reJSClassDecl = regexp.MustCompile(`\bclass\s+(\w+)`)
 )
 
@@ -64,6 +67,9 @@ func jsDeclName(line string) string {
 		return m[1]
 	}
 	if m := reJSArrow.FindStringSubmatch(line); m != nil {
+		return m[1]
+	}
+	if m := reJSObjectFn.FindStringSubmatch(line); m != nil {
 		return m[1]
 	}
 	if m := reJSMethod.FindStringSubmatch(line); m != nil &&

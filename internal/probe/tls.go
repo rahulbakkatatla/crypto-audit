@@ -6,6 +6,7 @@ package probe
 import (
 	"crypto/tls"
 	"fmt"
+	"net"
 	"strings"
 	"time"
 
@@ -85,6 +86,22 @@ func dial(addr string, version uint16) (*tls.Conn, error) {
 		MaxVersion:         version,
 		InsecureSkipVerify: true, // we report cert details ourselves; don't fail on bad certs
 	})
+}
+
+// VerifyChain performs a REAL verified handshake — system roots, hostname
+// check, expiry, chain building. Returns "" on success, the error otherwise.
+// (The main probe skips verification deliberately; this is the trust check.)
+func VerifyChain(addr string) string {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return "bad host:port: " + err.Error()
+	}
+	conn, err := tls.Dial("tcp", addr, &tls.Config{ServerName: host})
+	if err != nil {
+		return err.Error()
+	}
+	conn.Close()
+	return ""
 }
 
 func assess(r Result, note string) (string, string) {

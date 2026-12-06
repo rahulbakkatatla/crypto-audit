@@ -17,7 +17,7 @@ var (
 	reKeyStore  = regexp.MustCompile(`\bKeyStore\b`)
 	reCryptoImp = regexp.MustCompile(`import\s+(javax\.crypto|java\.security|org\.bouncycastle|com\.nimbusds)`)
 	// AST-lite: method declaration at line level
-	reMethodDecl = regexp.MustCompile(`^\s*(?:@\w+[^\n]*\s+)?(?:(?:public|private|protected|static|final|synchronized|abstract|default|native|strictfp)\s+)*(?:[\w<>\[\].?,\s]+?\s+)?(\w+)\s*\([^;{]*\)\s*(?:throws\s+[\w.\s,]+)?\{`)
+	reMethodDecl = regexp.MustCompile(`^\s*(?:@\w+[^\n]*\s+)?(?:(?:public|private|protected|static|final|synchronized|abstract|default|native|strictfp)\s+)*(?:[\w<>\[\].?,\s&@]+?\s+)?(\w+)\s*\([^;{]*\)\s*(?:throws\s+[\w.\s,]+)?\{`)
 )
 
 var methodKeywords = map[string]bool{
@@ -67,6 +67,11 @@ func scanJavaFile(root, path string) []model.Finding {
 				name  string
 				depth int
 			}{name, depth + strings.Count(structural, "{")})
+		} else if len(stack) == 0 && isInitBlock(structural) {
+			stack = append(stack, struct {
+				name  string
+				depth int
+			}{"<init>", depth + strings.Count(structural, "{")})
 		}
 		if len(stack) > 0 {
 			container = stack[len(stack)-1].name

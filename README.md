@@ -158,8 +158,11 @@ Full artifacts in [`demo/`](demo/): `crypto-bom.json` · `report.html` ·
       STARTTLS probing (smtp/imap/pop3/ftp), compliance export
       (NIST SP 800-131A / CNSA 2.0 / FIPS 203-205), interop test scaffolds,
       multi-line Java signature parsing
-- [ ] **v2.5** — tree-sitter WASM grammars (exact ASTs — needs wasm runtime)
-- [ ] **v2** — probe hardening (cipher-preference order, STARTTLS, cert-chain validation)
+- [x] **v2.5** — parser edge-case hardening: Java generics bounds (`<T extends A & B>`),
+      init-block scopes, JS generators/private/object methods; `probe -verify`
+      cert-chain validation
+- [ ] **future** — tree-sitter WASM grammars: needs a wasm runtime dep +
+      compiled grammar blobs; deferred deliberately (zero-dep brand)
 - [ ] **v3** — interop test scaffolds, compliance export (NIST/CNSA 2.0), CI regression gate
 
 ## Contributing

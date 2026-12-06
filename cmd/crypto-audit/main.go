@@ -61,6 +61,7 @@ func probeCmd() {
 	hosts := fs.String("host", "", "comma-separated host:port list")
 	starttls := fs.String("starttls", "", "STARTTLS protocol: smtp|imap|pop3|ftp")
 	ciphers := fs.Bool("ciphers", false, "sweep accepted cipher suites (slower)")
+	verify := fs.Bool("verify", false, "verify cert chain against system roots")
 	if err := fs.Parse(os.Args[2:]); err != nil || *hosts == "" {
 		fmt.Fprintln(os.Stderr, "error: -host is required")
 		os.Exit(2)
@@ -83,6 +84,13 @@ func probeCmd() {
 		fmt.Printf("%-40s accepts=%-22s cipher=%-28s cert-sig=%-18s exp=%s\n",
 			h, strings.Join(r.AcceptedVersions, ","), r.CipherSuite, r.CertSigAlg, r.CertExpiry)
 		fmt.Printf("%-40s risk=%s | %s\n", "", r.Risk, r.Note)
+		if *verify {
+			if verr := probe.VerifyChain(h); verr != "" {
+				fmt.Printf("%-40s chain=INVALID: %s\n", "", verr)
+			} else {
+				fmt.Printf("%-40s chain=valid (system roots)\n", "")
+			}
+		}
 		if r.Ciphers != nil {
 			fmt.Printf("%-40s ciphers-accepted=%d weak=%s\n", "", len(r.Ciphers.Accepted), strings.Join(r.Ciphers.Weak, ","))
 			fmt.Printf("%-40s rsa-key-exchange=%d\n", "", len(r.Ciphers.RSAKeyEx))
