@@ -6,23 +6,26 @@ package probe
 import (
 	"crypto/tls"
 	"fmt"
+	"strings"
 	"time"
 
 	"cryptoaudit/internal/model"
 )
 
 type Result struct {
-	Host             string   `json:"host"`
-	AcceptedVersions []string `json:"acceptedVersions"` // floor-to-ceiling support
-	MinAccepted      string   `json:"minAccepted"`
-	MaxAccepted      string   `json:"maxAccepted"`
-	CipherSuite      string   `json:"cipherSuite"` // negotiated at max version
-	CertSigAlg       string   `json:"certSignatureAlgorithm"`
-	CertExpiry       string   `json:"certExpiry"`
-	Issuer           string   `json:"issuer"`
-	Risk             string   `json:"risk"`
-	Note             string   `json:"note"`
-	Error            string   `json:"error,omitempty"`
+	Host             string        `json:"host"`
+	Via              string        `json:"via,omitempty"` // "smtp"/"imap"/"pop3"/"ftp" for STARTTLS
+	AcceptedVersions []string      `json:"acceptedVersions"`
+	MinAccepted      string        `json:"minAccepted"`
+	MaxAccepted      string        `json:"maxAccepted"`
+	CipherSuite      string        `json:"cipherSuite"` // negotiated at max version
+	Ciphers          *CipherResult `json:"ciphers,omitempty"`
+	CertSigAlg       string        `json:"certSignatureAlgorithm"`
+	CertExpiry       string        `json:"certExpiry"`
+	Issuer           string        `json:"issuer"`
+	Risk             string        `json:"risk"`
+	Note             string        `json:"note"`
+	Error            string        `json:"error,omitempty"`
 }
 
 var versionByID = map[uint16]string{
@@ -57,9 +60,14 @@ func Host(addr string) Result {
 	r.MinAccepted = r.AcceptedVersions[0]
 	r.MaxAccepted = r.AcceptedVersions[len(r.AcceptedVersions)-1]
 
-	st := lastConn.ConnectionState()
-	r.CipherSuite = tls.CipherSuiteName(st.CipherSuite)
+	fillFromConn(&r, lastConn)
+	r.Risk, r.Note = assess(r, r.Note)
+	return r
+}
 
+func fillFromConn(r *Result, conn *tls.Conn) {
+	st := conn.ConnectionState()
+	r.CipherSuite = tls.CipherSuiteName(st.CipherSuite)
 	if len(st.PeerCertificates) > 0 {
 		cert := st.PeerCertificates[0]
 		r.CertSigAlg = cert.SignatureAlgorithm.String()
@@ -69,8 +77,6 @@ func Host(addr string) Result {
 			r.Note += "certificate expires <30 days; "
 		}
 	}
-	r.Risk, r.Note = assess(r, r.Note)
-	return r
 }
 
 func dial(addr string, version uint16) (*tls.Conn, error) {
@@ -103,4 +109,20 @@ func assess(r Result, note string) (string, string) {
 		return string(model.RiskMedium), note + "TLS1.2-only ceiling; enable TLS1.3, plan hybrid ML-KEM"
 	}
 	return string(model.RiskLow), note + "TLS1.3 fine; hybrid ML-KEM group support is the PQC question"
+}
+
+// assessCiphers folds cipher-sweep findings into the risk verdict.
+func assessCiphers(r *Result) {
+	if r.Ciphers == nil {
+		return
+	}
+	if len(r.Ciphers.Weak) > 0 {
+		r.Note += "weak ciphers accepted: " + strings.Join(r.Ciphers.Weak, ",") + "; "
+		if r.Risk != string(model.RiskCritical) {
+			r.Risk = string(model.RiskHigh)
+		}
+	}
+	if len(r.Ciphers.RSAKeyEx) > 0 {
+		r.Note += fmt.Sprintf("%d RSA-key-exchange suites accepted - no PFS + Shor-vulnerable kx; ", len(r.Ciphers.RSAKeyEx))
+	}
 }

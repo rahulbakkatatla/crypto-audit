@@ -38,6 +38,8 @@ most organizations can't answer the basic questions —
 | `crypto-audit scan` | Multi-language source scan → **crypto-BOM** (JSON) + interactive **HTML report** |
 | `crypto-audit probe` | Live TLS probe — accepted version floor→ceiling, cipher, cert signature algorithm |
 | `crypto-audit plan` | Generates an ordered `MIGRATION_PLAN.md` worklist from a crypto-BOM |
+| `crypto-audit comply` | Compliance mapping — NIST SP 800-131A, CNSA 2.0, FIPS 203/204/205 → `COMPLIANCE.md` |
+| `crypto-audit scaffold` | Interop test plan — per-site dual-run matrix → `MIGRATION_TESTS.md` |
 | `cbom-server` | Ingest/query API — collects crypto-BOMs from many repos, CI, or agents |
 
 **Detection coverage**
@@ -80,6 +82,12 @@ go build -o crypto-audit ./cmd/crypto-audit   # single static binary, zero depen
 
 # Probe live endpoints → TLS floor/ceiling, cipher, cert signature
 ./crypto-audit probe -host github.com:443,google.com:443
+
+# Cipher-suite sweep — which weak/RSA-key-exchange suites are still accepted
+./crypto-audit probe -host github.com:443 -ciphers
+
+# STARTTLS endpoints (mail servers etc.)
+./crypto-audit probe -host smtp.gmail.com:587 -starttls smtp
 
 # Generate an ordered migration worklist
 ./crypto-audit plan -in crypto-bom.json -out MIGRATION_PLAN.md
@@ -146,7 +154,11 @@ Full artifacts in [`demo/`](demo/): `crypto-bom.json` · `report.html` ·
       type resolution — `var.method()` resolves to the right declaring class),
       Python (indentation-scoped), JS/TS (functions, arrows, class methods);
       containers on every finding; comment/string-aware parsing throughout
-- [ ] **v2** — tree-sitter WASM grammars (exact ASTs), STARTTLS probing
+- [x] **v2** — cipher-suite sweep (weak + RSA-key-exchange detection),
+      STARTTLS probing (smtp/imap/pop3/ftp), compliance export
+      (NIST SP 800-131A / CNSA 2.0 / FIPS 203-205), interop test scaffolds,
+      multi-line Java signature parsing
+- [ ] **v2.5** — tree-sitter WASM grammars (exact ASTs — needs wasm runtime)
 - [ ] **v2** — probe hardening (cipher-preference order, STARTTLS, cert-chain validation)
 - [ ] **v3** — interop test scaffolds, compliance export (NIST/CNSA 2.0), CI regression gate
 

@@ -31,6 +31,10 @@ func main() {
 		probeCmd()
 	case "plan":
 		planCmd()
+	case "comply":
+		complyCmd()
+	case "scaffold":
+		scaffoldCmd()
 	case "version":
 		fmt.Println("crypto-audit", scanner.ToolVersion)
 	default:
@@ -46,6 +50,8 @@ Usage:
   crypto-audit scan -target <path>[,<path2>,...] [-out crypto-bom.json] [-html report.html]
   crypto-audit probe -host <host:port>[,<host:port>,...]   live TLS/cipher/cert check
   crypto-audit plan -in crypto-bom.json [-out MIGRATION_PLAN.md]   ordered worklist
+  crypto-audit comply -in crypto-bom.json [-out COMPLIANCE.md]    NIST/CNSA 2.0 mapping
+  crypto-audit scaffold -in crypto-bom.json [-out MIGRATION_TESTS.md]   interop test plan
   crypto-audit version
 `)
 }
@@ -53,20 +59,34 @@ Usage:
 func probeCmd() {
 	fs := flag.NewFlagSet("probe", flag.ExitOnError)
 	hosts := fs.String("host", "", "comma-separated host:port list")
+	starttls := fs.String("starttls", "", "STARTTLS protocol: smtp|imap|pop3|ftp")
+	ciphers := fs.Bool("ciphers", false, "sweep accepted cipher suites (slower)")
 	if err := fs.Parse(os.Args[2:]); err != nil || *hosts == "" {
 		fmt.Fprintln(os.Stderr, "error: -host is required")
 		os.Exit(2)
 	}
 	for _, h := range strings.Split(*hosts, ",") {
 		h = strings.TrimSpace(h)
-		r := probe.Host(h)
+		var r probe.Result
+		if *starttls != "" {
+			r = probe.HostStartTLS(h, *starttls)
+		} else {
+			r = probe.Host(h)
+		}
 		if r.Error != "" {
 			fmt.Printf("%-40s ERROR: %s\n", h, r.Error)
 			continue
 		}
+		if *ciphers {
+			r.SweepCiphers()
+		}
 		fmt.Printf("%-40s accepts=%-22s cipher=%-28s cert-sig=%-18s exp=%s\n",
 			h, strings.Join(r.AcceptedVersions, ","), r.CipherSuite, r.CertSigAlg, r.CertExpiry)
 		fmt.Printf("%-40s risk=%s | %s\n", "", r.Risk, r.Note)
+		if r.Ciphers != nil {
+			fmt.Printf("%-40s ciphers-accepted=%d weak=%s\n", "", len(r.Ciphers.Accepted), strings.Join(r.Ciphers.Weak, ","))
+			fmt.Printf("%-40s rsa-key-exchange=%d\n", "", len(r.Ciphers.RSAKeyEx))
+		}
 	}
 }
 
@@ -92,6 +112,45 @@ func planCmd() {
 		os.Exit(1)
 	}
 	fmt.Fprintln(os.Stderr, "wrote", *out)
+}
+
+// loadReport reads a crypto-BOM produced by `scan`.
+func loadReport(path string) model.Report {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "read failed:", err)
+		os.Exit(1)
+	}
+	var rep model.Report
+	if err := json.Unmarshal(data, &rep); err != nil {
+		fmt.Fprintln(os.Stderr, "parse failed:", err)
+		os.Exit(1)
+	}
+	return rep
+}
+
+func writeOut(path, content string) {
+	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
+		fmt.Fprintln(os.Stderr, "write failed:", err)
+		os.Exit(1)
+	}
+	fmt.Fprintln(os.Stderr, "wrote", path)
+}
+
+func complyCmd() {
+	fs := flag.NewFlagSet("comply", flag.ExitOnError)
+	in := fs.String("in", "crypto-bom.json", "input crypto-BOM path")
+	out := fs.String("out", "COMPLIANCE.md", "output compliance report path")
+	fs.Parse(os.Args[2:])
+	writeOut(*out, report.ComplianceMarkdown(loadReport(*in)))
+}
+
+func scaffoldCmd() {
+	fs := flag.NewFlagSet("scaffold", flag.ExitOnError)
+	in := fs.String("in", "crypto-bom.json", "input crypto-BOM path")
+	out := fs.String("out", "MIGRATION_TESTS.md", "output test scaffold path")
+	fs.Parse(os.Args[2:])
+	writeOut(*out, planner.Scaffold(loadReport(*in)))
 }
 
 func scanCmd() {

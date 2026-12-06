@@ -27,6 +27,42 @@ var (
 	reJavaQualCall = regexp.MustCompile(`\b(\w+)\s*\.\s*(\w+)\s*\(`)
 )
 
+// reMethodDeclStart matches the head of a method signature through the
+// opening paren — used to buffer multi-line declarations.
+var reMethodDeclStart = regexp.MustCompile(`^\s*(?:@\w+[^\n]*\s+)?(?:(?:public|private|protected|static|final|synchronized|abstract|default|native|strictfp)\s+)*(?:[\w<>\[\].?,\s]+?\s+)?(\w+)\s*\(`)
+
+// signatureAcc handles Java signatures split across lines:
+//
+//	public void foo(
+//	    String a,
+//	    int b) {
+//
+// feed returns (name, true) when a complete declaration is recognized.
+type signatureAcc struct{ buf string }
+
+func (a *signatureAcc) feed(line string) (string, bool) {
+	if a.buf != "" {
+		a.buf += " " + strings.TrimSpace(line)
+		if m := reMethodDecl.FindStringSubmatch(a.buf); m != nil && !methodKeywords[m[1]] {
+			a.buf = ""
+			return m[1], true
+		}
+		if strings.ContainsAny(line, ";{}") || len(a.buf) > 800 {
+			a.buf = ""
+		}
+		return "", false
+	}
+	if m := reMethodDecl.FindStringSubmatch(line); m != nil &&
+		!methodKeywords[m[1]] && !strings.Contains(line, "=") {
+		return m[1], true
+	}
+	if m := reMethodDeclStart.FindStringSubmatch(line); m != nil && !methodKeywords[m[1]] &&
+		!strings.ContainsAny(line, ";{=") {
+		a.buf = line
+	}
+	return "", false
+}
+
 type javaDecl struct{ file, class string }
 
 func buildJavaCallGraph(root string, javaFiles []string) []model.CallEdge {
@@ -37,6 +73,7 @@ func buildJavaCallGraph(root string, javaFiles []string) []model.CallEdge {
 		relPath := rel(root, path)
 		san := &javaSanitizer{}
 		depth := 0
+		acc := &signatureAcc{}
 		var classStack []struct {
 			name  string
 			depth int
@@ -57,9 +94,8 @@ func buildJavaCallGraph(root string, javaFiles []string) []model.CallEdge {
 			if len(classStack) > 0 {
 				cls = classStack[len(classStack)-1].name
 			}
-			if m := reMethodDecl.FindStringSubmatch(line); m != nil &&
-				!methodKeywords[m[1]] && !strings.Contains(line, "=") {
-				methodIndex[m[1]] = append(methodIndex[m[1]], javaDecl{relPath, cls})
+			if name, ok := acc.feed(line); ok {
+				methodIndex[name] = append(methodIndex[name], javaDecl{relPath, cls})
 			}
 			depth += strings.Count(line, "{") - strings.Count(line, "}")
 			return true
@@ -92,6 +128,7 @@ func buildJavaCallGraph(root string, javaFiles []string) []model.CallEdge {
 		varType := map[string]string{} // var -> Type (fields, locals, params)
 		depth := 0
 		lineNo := 0
+		acc := &signatureAcc{}
 		var stack []struct {
 			name  string
 			depth int
@@ -127,12 +164,11 @@ func buildJavaCallGraph(root string, javaFiles []string) []model.CallEdge {
 				varType[m[1]] = m[2]
 			}
 			isDecl := false
-			if m := reMethodDecl.FindStringSubmatch(line); m != nil &&
-				!methodKeywords[m[1]] && !strings.Contains(line, "=") {
+			if name, ok := acc.feed(line); ok {
 				stack = append(stack, struct {
 					name  string
 					depth int
-				}{m[1], depth + strings.Count(line, "{")})
+				}{name, depth + strings.Count(line, "{")})
 				isDecl = true
 			}
 			if len(stack) > 0 && !isDecl {

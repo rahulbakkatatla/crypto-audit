@@ -41,6 +41,7 @@ func scanJavaFile(root, path string) []model.Finding {
 	lineNo := 0
 	depth := 0
 	san := &javaSanitizer{}
+	acc := &signatureAcc{}
 	var stack []struct {
 		name  string
 		depth int
@@ -58,14 +59,14 @@ func scanJavaFile(root, path string) []model.Finding {
 		}
 
 		// AST-lite: detect a method declaration (not a call site — those
-		// carry '=' before the paren or a keyword name)
+		// carry '=' before the paren or a keyword name); multi-line
+		// signatures joined by the accumulator
 		container := ""
-		if m := reMethodDecl.FindStringSubmatch(structural); m != nil &&
-			!methodKeywords[m[1]] && !strings.Contains(structural, "=") {
+		if name, ok := acc.feed(structural); ok {
 			stack = append(stack, struct {
 				name  string
 				depth int
-			}{m[1], depth + strings.Count(structural, "{")})
+			}{name, depth + strings.Count(structural, "{")})
 		}
 		if len(stack) > 0 {
 			container = stack[len(stack)-1].name
