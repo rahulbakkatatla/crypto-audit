@@ -9,103 +9,122 @@ import (
 	"cryptoaudit/internal/model"
 )
 
-// callgraph-lite: index method declarations across a repo, then record
-// call sites into those methods. Answers "who calls the crypto code?"
-// without a full parser — real call graphs land with tree-sitter (v1.5).
+// Structural call graphs per language — comment/string-aware line parsing,
+// declaration indexing, and type-lite callee resolution. Answers
+// "who calls the crypto code?" without a cgo parser dependency.
+
 var reCallSite = regexp.MustCompile(`\b([a-zA-Z_]\w*)\s*\(`)
 
-// javaSanitizer strips comments and string-literal contents per line so
-// braces inside strings/comments don't corrupt brace-depth tracking.
-// Stateful: block comments and text blocks span lines.
-type javaSanitizer struct {
-	inBlock    bool // /* ... */
-	inTextBlk  bool // """ ... """
-}
+// ---- Java: class-aware resolution ----------------------------------------
 
-func (s *javaSanitizer) strip(line string) string {
-	var out strings.Builder
-	for i := 0; i < len(line); {
-		if s.inTextBlk {
-			if strings.HasPrefix(line[i:], `"""`) {
-				s.inTextBlk = false
-				i += 3
-			} else {
-				i++
-			}
-			continue
-		}
-		if s.inBlock {
-			if strings.HasPrefix(line[i:], "*/") {
-				s.inBlock = false
-				i += 2
-			} else {
-				i++
-			}
-			continue
-		}
-		switch {
-		case strings.HasPrefix(line[i:], `"""`):
-			s.inTextBlk = true
-			i += 3
-		case strings.HasPrefix(line[i:], "//"):
-			return out.String()
-		case strings.HasPrefix(line[i:], "/*"):
-			s.inBlock = true
-			i += 2
-		case line[i] == '"' || line[i] == '\'':
-			q := line[i]
-			i++
-			for i < len(line) && line[i] != q {
-				if line[i] == '\\' {
-					i++
-				}
-				i++
-			}
-			i++ // past close quote
-			out.WriteByte(' ') // keep tokens separated
-		default:
-			out.WriteByte(line[i])
-			i++
-		}
-	}
-	return out.String()
-}
+var (
+	reJavaClass = regexp.MustCompile(`(?:^|\s)(?:class|interface|enum|record|@interface)\s+(\w+)`)
+	// Type var;  Type var = ...  (Type var, params) — Type starts uppercase
+	reJavaVarDecl = regexp.MustCompile(`\b([A-Z]\w*)\s+(\w+)\s*(?:[;,)=]|=)`)
+	// var = new Type(
+	reJavaVarNew = regexp.MustCompile(`\b(\w+)\s*=\s*new\s+([A-Z]\w*)`)
+	// var.method(
+	reJavaQualCall = regexp.MustCompile(`\b(\w+)\s*\.\s*(\w+)\s*\(`)
+)
+
+type javaDecl struct{ file, class string }
 
 func buildJavaCallGraph(root string, javaFiles []string) []model.CallEdge {
-	// pass 1: index every method declaration
-	index := map[string][]string{} // name -> files declaring it
+	// pass 1: index classes and method decls (with enclosing class)
+	classFile := map[string]string{}
+	methodIndex := map[string][]javaDecl{} // method name -> decl sites
 	for _, path := range javaFiles {
+		relPath := rel(root, path)
 		san := &javaSanitizer{}
+		depth := 0
+		var classStack []struct {
+			name  string
+			depth int
+		}
 		forEachLine(path, func(raw string) bool {
 			line := san.strip(raw)
+			for len(classStack) > 0 && depth < classStack[len(classStack)-1].depth {
+				classStack = classStack[:len(classStack)-1]
+			}
+			if m := reJavaClass.FindStringSubmatch(line); m != nil {
+				classFile[m[1]] = relPath
+				classStack = append(classStack, struct {
+					name  string
+					depth int
+				}{m[1], depth + strings.Count(line, "{") + 1})
+			}
+			cls := ""
+			if len(classStack) > 0 {
+				cls = classStack[len(classStack)-1].name
+			}
 			if m := reMethodDecl.FindStringSubmatch(line); m != nil &&
 				!methodKeywords[m[1]] && !strings.Contains(line, "=") {
-				index[m[1]] = append(index[m[1]], rel(root, path))
+				methodIndex[m[1]] = append(methodIndex[m[1]], javaDecl{relPath, cls})
 			}
+			depth += strings.Count(line, "{") - strings.Count(line, "}")
 			return true
 		})
 	}
-	if len(index) == 0 {
+	if len(methodIndex) == 0 {
 		return nil
 	}
 
-	// pass 2: track enclosing method, record calls into indexed methods
+	// pass 2: per-file var->type map + enclosing method + call sites
 	var edges []model.CallEdge
 	seen := map[string]bool{}
+	pickDecl := func(callee, callerFile, cls string) javaDecl {
+		decls := methodIndex[callee]
+		for _, d := range decls { // same class wins
+			if cls != "" && d.class == cls {
+				return d
+			}
+		}
+		for _, d := range decls { // then same file
+			if d.file == callerFile {
+				return d
+			}
+		}
+		return decls[0]
+	}
 	for _, path := range javaFiles {
 		relPath := rel(root, path)
+		san := &javaSanitizer{}
+		varType := map[string]string{} // var -> Type (fields, locals, params)
 		depth := 0
 		lineNo := 0
 		var stack []struct {
 			name  string
 			depth int
 		}
-		san := &javaSanitizer{}
+		var classStack []struct {
+			name  string
+			depth int
+		}
 		forEachLine(path, func(raw string) bool {
 			line := san.strip(raw)
 			lineNo++
 			for len(stack) > 0 && depth < stack[len(stack)-1].depth {
 				stack = stack[:len(stack)-1]
+			}
+			for len(classStack) > 0 && depth < classStack[len(classStack)-1].depth {
+				classStack = classStack[:len(classStack)-1]
+			}
+			curClass := ""
+			if len(classStack) > 0 {
+				curClass = classStack[len(classStack)-1].name
+			}
+			if m := reJavaClass.FindStringSubmatch(line); m != nil {
+				classStack = append(classStack, struct {
+					name  string
+					depth int
+				}{m[1], depth + strings.Count(line, "{") + 1})
+			}
+			// var type tracking
+			for _, m := range reJavaVarDecl.FindAllStringSubmatch(line, -1) {
+				varType[m[2]] = m[1]
+			}
+			for _, m := range reJavaVarNew.FindAllStringSubmatch(line, -1) {
+				varType[m[1]] = m[2]
 			}
 			isDecl := false
 			if m := reMethodDecl.FindStringSubmatch(line); m != nil &&
@@ -118,26 +137,34 @@ func buildJavaCallGraph(root string, javaFiles []string) []model.CallEdge {
 			}
 			if len(stack) > 0 && !isDecl {
 				caller := stack[len(stack)-1].name
+				qual := map[string]string{} // callee -> preferred declaring file
+				for _, m := range reJavaQualCall.FindAllStringSubmatch(line, -1) {
+					if t := varType[m[1]]; t != "" {
+						if f, ok := classFile[t]; ok {
+							qual[m[2]] = f
+						}
+					}
+				}
 				for _, m := range reCallSite.FindAllStringSubmatch(line, -1) {
 					callee := m[1]
 					if callee == caller || methodKeywords[callee] {
 						continue
 					}
-					declFiles, ok := index[callee]
-					if !ok {
-						continue // not a repo-defined method
+					if _, ok := methodIndex[callee]; !ok {
+						continue
 					}
 					key := relPath + "|" + caller + "|" + callee
 					if seen[key] {
 						continue
 					}
 					seen[key] = true
+					d := pickDecl(callee, relPath, curClass)
+					if f, ok := qual[callee]; ok { // var.method() -> var's class file
+						d.file = f
+					}
 					edges = append(edges, model.CallEdge{
-						Caller:     caller,
-						CallerFile: relPath,
-						Callee:     callee,
-						CalleeFile: declFiles[0],
-						Line:       lineNo,
+						Caller: caller, CallerFile: relPath,
+						Callee: callee, CalleeFile: d.file, Line: lineNo,
 					})
 				}
 			}
@@ -147,6 +174,8 @@ func buildJavaCallGraph(root string, javaFiles []string) []model.CallEdge {
 	}
 	return edges
 }
+
+// ---- helpers -------------------------------------------------------------
 
 func forEachLine(path string, fn func(string) bool) {
 	f, err := os.Open(path)

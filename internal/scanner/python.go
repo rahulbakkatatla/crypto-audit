@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"os"
 	"regexp"
+	"strings"
 
 	"cryptoaudit/internal/model"
 )
@@ -38,16 +39,34 @@ func scanPythonFile(root, path string) []model.Finding {
 	sc.Buffer(make([]byte, 1024*1024), 1024*1024)
 
 	lineNo := 0
+	san := &pySanitizer{}
+	var stack []pyScope
 	for sc.Scan() {
 		lineNo++
 		line := sc.Text()
+		structural := san.strip(line)
+
+		// indentation-scoped container tracking
+		if strings.TrimSpace(structural) != "" {
+			ind := indentOf(structural)
+			if m := rePyDefDecl.FindStringSubmatch(structural); m != nil {
+				stack = popPyScope(stack, ind)
+				stack = append(stack, pyScope{name: m[2], indent: ind})
+			} else if m := rePyClassDecl.FindStringSubmatch(structural); m != nil {
+				stack = popPyScope(stack, ind)
+				stack = append(stack, pyScope{name: m[2], indent: ind, class: true})
+			} else {
+				stack = popPyScope(stack, ind)
+			}
+		}
+		container := pyContainer(stack)
 
 		emit := func(alg, api string) {
 			name, risk, repl, note := model.Classify(alg)
 			findings = append(findings, model.Finding{
 				File: relPath, Line: lineNo, Kind: model.KindAPICall,
 				API: api, Algorithm: name, Evidence: clip(line, 160),
-				Risk: risk, Replacement: repl, Note: note,
+				Container: container, Risk: risk, Replacement: repl, Note: note,
 			})
 		}
 

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"os"
 	"regexp"
+	"strings"
 
 	"cryptoaudit/internal/model"
 )
@@ -37,16 +38,32 @@ func scanJSFile(root, path string) []model.Finding {
 	sc.Buffer(make([]byte, 1024*1024), 1024*1024)
 
 	lineNo := 0
+	depth := 0
+	san := &jsSanitizer{}
+	var stack []jsScope
 	for sc.Scan() {
 		lineNo++
 		line := sc.Text()
+		structural := san.strip(line)
+
+		// brace-scoped container tracking
+		for len(stack) > 0 && depth < stack[len(stack)-1].depth {
+			stack = stack[:len(stack)-1]
+		}
+		if m := reJSClassDecl.FindStringSubmatch(structural); m != nil {
+			stack = append(stack, jsScope{name: m[1], depth: depth + strings.Count(structural, "{"), class: true})
+		} else if name := jsDeclName(structural); name != "" {
+			stack = append(stack, jsScope{name: name, depth: depth + strings.Count(structural, "{")})
+		}
+		container := jsContainer(stack)
+		depth += strings.Count(structural, "{") - strings.Count(structural, "}")
 
 		emit := func(alg, api string) {
 			name, risk, repl, note := model.Classify(alg)
 			findings = append(findings, model.Finding{
 				File: relPath, Line: lineNo, Kind: model.KindAPICall,
 				API: api, Algorithm: name, Evidence: clip(line, 160),
-				Risk: risk, Replacement: repl, Note: note,
+				Container: container, Risk: risk, Replacement: repl, Note: note,
 			})
 		}
 

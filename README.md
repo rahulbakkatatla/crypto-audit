@@ -142,7 +142,11 @@ Full artifacts in [`demo/`](demo/): `crypto-bom.json` · `report.html` ·
 - [x] **v1** — real Go AST via `go/parser` (stdlib): crypto imports + calls with
       enclosing function, `tls.Config` literal analysis, true call-graph edges;
       hardened Java structural parser (comment/string-aware brace tracking)
-- [ ] **v1.5** — tree-sitter AST for Java/Python/JS call graphs
+- [x] **v1.5** — structural call graphs for **all** languages: Java (class-aware
+      type resolution — `var.method()` resolves to the right declaring class),
+      Python (indentation-scoped), JS/TS (functions, arrows, class methods);
+      containers on every finding; comment/string-aware parsing throughout
+- [ ] **v2** — tree-sitter WASM grammars (exact ASTs), STARTTLS probing
 - [ ] **v2** — probe hardening (cipher-preference order, STARTTLS, cert-chain validation)
 - [ ] **v3** — interop test scaffolds, compliance export (NIST/CNSA 2.0), CI regression gate
 
