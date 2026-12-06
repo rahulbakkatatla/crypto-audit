@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 // Gate evaluates a crypto-BOM against a risk threshold for CI regression

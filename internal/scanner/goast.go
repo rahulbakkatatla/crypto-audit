@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 // Real AST analysis for Go source via the stdlib parser — not regex.

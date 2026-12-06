@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 // Python structural graph: indentation-scoped def/class tracking +

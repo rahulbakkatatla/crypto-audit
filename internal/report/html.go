@@ -4,7 +4,7 @@ import (
 	"html/template"
 	"os"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 const tpl = `<!DOCTYPE html>

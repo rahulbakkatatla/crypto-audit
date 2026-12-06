@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 type Result struct {

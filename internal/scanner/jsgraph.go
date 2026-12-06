@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 // JS/TS structural graph: brace-scoped function/method tracking +

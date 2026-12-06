@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"os"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 // WriteJSON serializes the report to path (pretty-printed).

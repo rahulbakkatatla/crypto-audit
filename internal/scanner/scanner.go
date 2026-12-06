@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 const ToolVersion = "0.1.0"

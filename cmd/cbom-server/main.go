@@ -8,8 +8,8 @@ import (
 	"log"
 	"net/http"
 
-	"cryptoaudit/internal/server"
-	"cryptoaudit/internal/store"
+	"github.com/rahulbakkatatla/crypto-audit/internal/server"
+	"github.com/rahulbakkatatla/crypto-audit/internal/store"
 )
 
 func main() {

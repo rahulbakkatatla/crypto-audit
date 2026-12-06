@@ -5,7 +5,7 @@ import (
 	"os"
 	"regexp"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 var (

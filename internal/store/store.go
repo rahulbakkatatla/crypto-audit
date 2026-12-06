@@ -10,7 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 type Store interface {

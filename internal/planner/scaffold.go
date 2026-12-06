@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 // Scaffold renders interop-test scaffolds: for every quantum-vulnerable

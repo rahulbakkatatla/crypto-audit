@@ -72,6 +72,47 @@ cd crypto-audit
 go build -o crypto-audit ./cmd/crypto-audit   # single static binary, zero dependencies
 ```
 
+## How a team uses this
+
+**Day 1 — get the map.** Scan your repo and open `report.html` in a browser.
+Every crypto call gets file:line, the enclosing method, a risk level, and its
+post-quantum replacement. The JSON (`crypto-bom.json`) is the same data in a
+schema'd format ([spec](schema/crypto-bom.schema.json)) for tooling.
+
+**Day 2 — share the worklist.** `plan` turns the BOM into `MIGRATION_PLAN.md` —
+a phased markdown checklist (broken-today → quantum-vulnerable → deps → shared
+keys → verify). Paste items into JIRA/tickets as-is.
+
+**Week 1 — stop the bleeding.** Put `gate` in your CI so no *new* vulnerable
+crypto gets merged — even before you fix the existing debt. Baseline once,
+then the gate only fails on new findings:
+
+```yaml
+# .github/workflows/crypto-audit.yml — drop into YOUR repo
+name: crypto-audit
+on: [pull_request]
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: "1.24" }
+      - run: go install github.com/rahulbakkatatla/crypto-audit/cmd/crypto-audit@v0.3.0
+      - run: crypto-audit scan -target . -out bom.json
+      - run: crypto-audit gate -in bom.json -max-risk high -baseline baseline-bom.json
+```
+
+**Quarterly — prove it to auditors.** `comply` emits `COMPLIANCE.md` mapping
+findings to NIST SP 800-131A, CNSA 2.0, and FIPS 203/204/205 — the document a
+security review actually asks for. `scaffold` emits the interop test matrix
+your QA team runs during the migration.
+
+**Live endpoints** — point `probe` at your domains to check the deployed
+truth: which TLS versions are still accepted, which weak ciphers and
+RSA-key-exchange suites your load balancers negotiate, and whether cert
+chains validate.
+
 ## Usage
 
 ```bash

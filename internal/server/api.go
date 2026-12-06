@@ -10,8 +10,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"cryptoaudit/internal/model"
-	"cryptoaudit/internal/store"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/store"
 )
 
 type API struct{ st store.Store }

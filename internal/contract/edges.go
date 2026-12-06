@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"sort"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 // strongKey = names that carry actual crypto material or protocol identity.

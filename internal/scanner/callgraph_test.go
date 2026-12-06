@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 func writeFixture(t *testing.T, dir, name, content string) {

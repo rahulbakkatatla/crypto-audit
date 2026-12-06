@@ -3,7 +3,7 @@ package contract
 import (
 	"testing"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 func ref(key string, placeholder bool) model.ConfigRef {

@@ -11,12 +11,12 @@ import (
 	"strings"
 	"time"
 
-	"cryptoaudit/internal/contract"
-	"cryptoaudit/internal/model"
-	"cryptoaudit/internal/planner"
-	"cryptoaudit/internal/probe"
-	"cryptoaudit/internal/report"
-	"cryptoaudit/internal/scanner"
+	"github.com/rahulbakkatatla/crypto-audit/internal/contract"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/planner"
+	"github.com/rahulbakkatatla/crypto-audit/internal/probe"
+	"github.com/rahulbakkatatla/crypto-audit/internal/report"
+	"github.com/rahulbakkatatla/crypto-audit/internal/scanner"
 )
 
 func main() {

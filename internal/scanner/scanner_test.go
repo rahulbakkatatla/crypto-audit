@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 const sampleJava = `package x;

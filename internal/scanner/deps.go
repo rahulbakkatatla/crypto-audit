@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 // cryptoLibs maps dependency artifact names to notes. Presence = finding,

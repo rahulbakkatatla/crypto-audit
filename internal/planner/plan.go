@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 // Build renders a markdown migration plan from a report.

@@ -3,7 +3,7 @@ package report
 import (
 	"testing"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 func bomWith(findings ...model.Finding) model.Report {

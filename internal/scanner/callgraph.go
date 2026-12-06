@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 // Structural call graphs per language — comment/string-aware line parsing,

@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"cryptoaudit/internal/model"
+	"github.com/rahulbakkatatla/crypto-audit/internal/model"
 )
 
 // ComplianceMarkdown maps findings onto the frameworks auditors ask about:
