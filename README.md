@@ -107,15 +107,14 @@ vulnerable algorithms: RSA (54x), ECC (31x), DH/DSA, SHA-1
 3223 call edges (who-calls-whom across the codebase)
 ```
 
-Probing live endpoints — *actual output*:
+Probing live endpoints — *actual output, verified against real cert chains*:
 
 ```
-google.com:443     accepts=TLS1.0,TLS1.1,TLS1.2,TLS1.3   cert-sig=ECDSA-SHA256
-                   risk=CRITICAL — TLS1.0 floor still accepted
-github.com:443     accepts=TLS1.2,TLS1.3                 cert-sig=ECDSA-SHA256
-                   risk=HIGH — ECC cert signature is quantum-vulnerable
-api.stripe.com:443 accepts=TLS1.2,TLS1.3                 cert-sig=SHA256-RSA
-                   risk=HIGH — RSA cert signature is quantum-vulnerable
+google.com:443      accepts=TLS1.0→1.3   risk=CRITICAL — TLS1.0 floor still accepted
+cloudflare.com:443  accepts=TLS1.0→1.3   risk=CRITICAL — TLS1.0 floor still accepted
+github.com:443      accepts=TLS1.2,1.3   cert-sig=ECDSA  rsa-kx-suites=3  → HIGH
+api.stripe.com:443  accepts=TLS1.2,1.3   cert-sig=RSA    rsa-kx-suites=4  → HIGH
+amazon.com:443      accepts=TLS1.2,1.3   cert-sig=RSA    rsa-kx-suites=3  → HIGH
 ```
 
 > Even the biggest names haven't finished migrating. That's the gap this tool maps.

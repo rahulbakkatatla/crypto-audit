@@ -1,6 +1,25 @@
-github.com:443                           accepts=TLS1.2,TLS1.3          cipher=TLS_AES_128_GCM_SHA256       cert-sig=ECDSA-SHA256       exp=2027-01-27
-                                         risk=HIGH | cert signature ECC -> ML-DSA / ML-KEM. elliptic-curve crypto is quantum-vulnerable
 google.com:443                           accepts=TLS1.0,TLS1.1,TLS1.2,TLS1.3 cipher=TLS_AES_128_GCM_SHA256       cert-sig=ECDSA-SHA256       exp=2027-01-26
                                          risk=CRITICAL | floor TLS1.0 still accepted - deprecated protocol exposure (RFC 8996); ceiling fine (1.3) but floor needs closing; 
+                                         chain=valid (system roots)
+                                         ciphers-accepted=5 weak=TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA,TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA
+                                         rsa-key-exchange=0
+github.com:443                           accepts=TLS1.2,TLS1.3          cipher=TLS_AES_128_GCM_SHA256       cert-sig=ECDSA-SHA256       exp=2027-01-27
+                                         risk=HIGH | cert signature ECC -> ML-DSA / ML-KEM. elliptic-curve crypto is quantum-vulnerable
+                                         chain=valid (system roots)
+                                         ciphers-accepted=11 weak=TLS_RSA_WITH_AES_128_CBC_SHA256,TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256,TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256
+                                         rsa-key-exchange=3
 api.stripe.com:443                       accepts=TLS1.2,TLS1.3          cipher=TLS_AES_256_GCM_SHA384       cert-sig=SHA256-RSA         exp=2027-05-19
                                          risk=HIGH | cert signature RSA -> ML-DSA (sign) / ML-KEM (key exchange). broken by Shor's algorithm; also harvest-now-decrypt-later exposure
+                                         chain=valid (system roots)
+                                         ciphers-accepted=9 weak=TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA,TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA,TLS_RSA_WITH_AES_128_CBC_SHA,TLS_RSA_WITH_AES_256_CBC_SHA
+                                         rsa-key-exchange=4
+cloudflare.com:443                       accepts=TLS1.0,TLS1.1,TLS1.2,TLS1.3 cipher=TLS_AES_128_GCM_SHA256       cert-sig=ECDSA-SHA256       exp=2027-02-01
+                                         risk=CRITICAL | floor TLS1.0 still accepted - deprecated protocol exposure (RFC 8996); ceiling fine (1.3) but floor needs closing; 
+                                         chain=valid (system roots)
+                                         ciphers-accepted=17 weak=TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA,TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA,TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA,TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA,TLS_RSA_WITH_AES_128_CBC_SHA,TLS_RSA_WITH_AES_256_CBC_SHA,TLS_RSA_WITH_AES_128_CBC_SHA256,TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256,TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256
+                                         rsa-key-exchange=5
+amazon.com:443                           accepts=TLS1.2,TLS1.3          cipher=TLS_AES_256_GCM_SHA384       cert-sig=SHA256-RSA         exp=2027-04-05
+                                         risk=HIGH | cert signature RSA -> ML-DSA (sign) / ML-KEM (key exchange). broken by Shor's algorithm; also harvest-now-decrypt-later exposure
+                                         chain=valid (system roots)
+                                         ciphers-accepted=6 weak=TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA,TLS_RSA_WITH_AES_128_CBC_SHA,TLS_RSA_WITH_AES_128_CBC_SHA256,TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256
+                                         rsa-key-exchange=3
