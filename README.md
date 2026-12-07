@@ -14,6 +14,10 @@ Post-quantum cryptography migration platform — discover → relate → plan �
 
 </div>
 
+<p align="center">
+<img src="docs/assets/crypto-audit-pipeline.png" width="880" alt="crypto-audit pipeline: scan, probe, plan, comply, gate">
+</p>
+
 ---
 
 ## The problem
@@ -146,6 +150,10 @@ curl -X POST localhost:8080/v1/scans -d @crypto-bom.json
 ```
 
 ## Demo — real output, real targets
+
+<p align="center">
+<img src="docs/assets/crypto-audit-card.png" width="880" alt="crypto-audit probe results — TLS 1.0 still accepted on major endpoints">
+</p>
 
 Scanning [`hashicorp/vault`](https://github.com/hashicorp/vault) — the secrets
 management platform itself:
